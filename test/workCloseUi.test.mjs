@@ -72,3 +72,22 @@ test('previous-trip screen requires a reason per customer before releasing the d
   assert.deepEqual(sent.reasons,[{stopId:3,reason:'Closed'},{stopId:7,reason:'Could not return'}]);assert.equal(refreshed,true)
  }finally{await act(async()=>root.unmount())}
 })
+
+test('bill review requires explicit collection confirmation, submits reviewed version and refreshes in all languages',async()=>{
+ const {default:Collection}=await vite.ssrLoadModule('/src/WorkCloseCollection.jsx')
+ for(const language of ['zh','en','ms']){
+  let sent=null,refreshed=0
+  const data={version:'bill-v1',blocker:null,bills:[{id:7,billNumber:'P261116-001',status:'issued',serviceDate:'2026-11-16',issuedAt:'2026-11-16T01:00:00Z',customerName:'Actual Company',branchName:'Branch',driverName:'Driver',plate:'QAA',paymentMethod:'Credit',totalCents:240,proofs:[],items:[{name:'OCC',quantity:12,price:0.2,totalCents:240,unit:'kg'}]}]}
+  globalThis.fetch=async(url,options={})=>{assert.match(url,/work-close\/2\/stops\/8\/collection$/);if(options.method==='POST'){sent=JSON.parse(options.body);return reply({status:'completed'})}return reply(data)}
+  const root=createRoot(document.getElementById('root'))
+  try{
+   await act(async()=>root.render(React.createElement(I18nProvider,{language},React.createElement(Collection,{requestId:2,stop:{id:8,name:'Branch',branchCode:'B8'},onSaved:async()=>{refreshed++}}))))
+   const details=document.querySelector('details');await act(async()=>{details.open=true;details.dispatchEvent(new Event('toggle'))})
+   assert.match(document.body.textContent,/P261116-001/);assert.match(document.body.textContent,/12.00/)
+   const button=document.querySelector('button');assert.equal(button.disabled,true)
+   await change(document.querySelector('textarea'),'Checked bill with driver');assert.equal(button.disabled,true)
+   await act(async()=>document.querySelector('input[type=checkbox]').click());assert.equal(button.disabled,false)
+   await act(async()=>button.click());assert.deepEqual(sent,{version:'bill-v1',reason:'Checked bill with driver',confirmedCollected:true});assert.equal(refreshed,1)
+  }finally{await act(async()=>root.unmount())}
+ }
+})

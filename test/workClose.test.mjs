@@ -220,3 +220,64 @@ test('prior credit close reuses yesterday’s issued bill and refuses to duplica
   assert.equal(db.prepare('SELECT count(*) n FROM purchase_bills').get().n,1)
  }finally{db.close()}
 })
+
+import {getWorkCloseCollection,confirmWorkCloseCollection} from '../server/workCloseCollection.mjs'
+test('supervisor reviews existing bill and completes only its original stop once, preserving bills, GPS, cash and service date',()=>{
+ const f=setup(),{db}=f,[cash,credit]=f.stops,r=submit(f)
+ try{
+  db.prepare("UPDATE dispatch_stops SET status='completed' WHERE id=?").run(cash)
+  arrive(db,credit)
+  const bill=createPurchaseBill(credit,{weightMethod:'on_site',printChoice:'no_print',items:[{productId:f.productId,quantity:12}]},context,db)
+  const before=db.prepare('SELECT * FROM dispatch_stops WHERE id=?').get(credit),billsBefore=db.prepare('SELECT * FROM purchase_bills').all()
+  const ctx={...manager,today:'2026-11-17',now:new Date('2026-11-17T03:00:00Z')}
+  const view=getWorkCloseCollection(r.id,credit,ctx,db),payload={version:view.version,reason:'Verified original bill and collection',confirmedCollected:true}
+  assert.equal(view.bills[0].billNumber,bill.billNumber);assert.equal(view.bills[0].items[0].quantity,12);assert.equal(view.blocker,null)
+  assert.throws(()=>getWorkCloseCollection(r.id,credit,context,db),{code:'PERMISSION_DENIED'})
+  assert.throws(()=>getWorkCloseCollection(r.id,999,ctx,db),{code:'NOT_FOUND'})
+  assert.throws(()=>confirmWorkCloseCollection(r.id,credit,payload,context,db),{code:'PERMISSION_DENIED'})
+  assert.throws(()=>confirmWorkCloseCollection(r.id,credit,{...payload,confirmedCollected:false},ctx,db),{code:'WORK_CLOSE_CONFIRM'})
+  assert.throws(()=>confirmWorkCloseCollection(r.id,credit,{...payload,version:'old'},ctx,db),{code:'WORK_CLOSE_STALE'})
+  confirmWorkCloseCollection(r.id,credit,payload,ctx,db)
+  const after=db.prepare('SELECT * FROM dispatch_stops WHERE id=?').get(credit)
+  assert.equal(after.status,'completed');assert.equal(after.completed_at,ctx.now.toISOString());assert.equal(after.arrived_at,before.arrived_at);assert.equal(after.arrival_latitude,before.arrival_latitude)
+  assert.deepEqual(db.prepare('SELECT * FROM purchase_bills').all(),billsBefore)
+  assert.equal(confirmWorkCloseCollection(r.id,credit,payload,ctx,db).idempotent,true)
+  const logs=db.prepare("SELECT after_json FROM dispatch_change_logs WHERE change_type='supervisor_collection_confirmed'").all();assert.equal(logs.length,1)
+  assert.equal(JSON.parse(logs[0].after_json).confirmedBy,manager.employeeId);assert.equal(JSON.parse(logs[0].after_json).serviceDate,date)
+  assert.equal(listWorkClose(ctx,db)[0].stops.length,0)
+  reviewWorkClose(r.id,{decision:'approved',reason:'Checked',version:listWorkClose(ctx,db)[0].version,actions:[]},ctx,db)
+  assert.equal(db.prepare('SELECT execution_status FROM dispatch_trips WHERE id=?').get(f.tripId).execution_status,'completed')
+ }finally{db.close()}
+})
+test('supervisor completion blocks missing proof, voided bills, pending changes and stale bill changes',()=>{
+ const f=setup(),{db}=f,[cash]=f.stops,r=submit(f)
+ try{
+  arrive(db,cash)
+  const bill=createPurchaseBill(cash,{weightMethod:'on_site',printChoice:'no_print',items:[{productId:f.productId,quantity:10}]},context,db)
+  const check=(expected)=>{const v=getWorkCloseCollection(r.id,cash,manager,db);assert.equal(v.blocker,expected);assert.throws(()=>confirmWorkCloseCollection(r.id,cash,{version:v.version,reason:'Checked',confirmedCollected:true},manager,db),{code:'WORK_CLOSE_PROTECTED'});return v}
+  const v=check('proof')
+  db.prepare("UPDATE purchase_bills SET status='voided' WHERE id=?").run(bill.id)
+  assert.throws(()=>confirmWorkCloseCollection(r.id,cash,{version:v.version,reason:'Checked',confirmedCollected:true},manager,db),{code:'WORK_CLOSE_STALE'})
+  check('bill')
+  db.prepare("UPDATE purchase_bills SET status='issued' WHERE id=?").run(bill.id)
+  db.prepare('INSERT INTO driver_date_requests(dispatch_stop_id,employee_id,source_date,target_date,reason) VALUES(?,1,?,?,?)').run(cash,date,'2026-11-17','Pending')
+  check('approval')
+  assert.notEqual(db.prepare('SELECT status FROM dispatch_stops WHERE id=?').get(cash).status,'completed')
+ }finally{db.close()}
+})
+test('cash confirmation requires existing proof, respects pending void, and never posts another cash movement',()=>{
+ const f=setup(),{db}=f,[cash]=f.stops,r=submit(f)
+ try{
+  arrive(db,cash)
+  const bill=createPurchaseBill(cash,{weightMethod:'on_site',printChoice:'no_print',items:[{productId:f.productId,quantity:10}]},context,db)
+  db.prepare("INSERT INTO purchase_payment_proofs(purchase_bill_id,uploaded_by_employee_id,storage_key,original_name,content_type,size_bytes,created_at) VALUES(?,1,'proof.jpg','proof.jpg','image/jpeg',1,?)").run(bill.id,now.toISOString())
+  db.prepare('INSERT INTO purchase_bill_void_requests(purchase_bill_id,requested_by,requested_name,reason,requested_at) VALUES(?,1,?,?,?)').run(bill.id,'Driver','Check',now.toISOString())
+  assert.equal(getWorkCloseCollection(r.id,cash,manager,db).blocker,'approval')
+  db.exec("UPDATE purchase_bill_void_requests SET status='rejected'")
+  const v=getWorkCloseCollection(r.id,cash,manager,db),before=db.prepare('SELECT * FROM cash_float_transactions').all()
+  assert.equal(v.blocker,null)
+  confirmWorkCloseCollection(r.id,cash,{version:v.version,reason:'Checked cash proof',confirmedCollected:true},manager,db)
+  assert.deepEqual(db.prepare('SELECT * FROM cash_float_transactions').all(),before)
+  assert.equal(db.prepare('SELECT payment_status FROM dispatch_stops WHERE id=?').get(cash).payment_status,'verified_for_route')
+ }finally{db.close()}
+})
