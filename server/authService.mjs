@@ -8,6 +8,7 @@ export const LANGUAGES = new Set(['ms','zh','en'])
 const SESSION_HOURS = 12
 const text = value => String(value ?? '').trim()
 const nowIso = () => new Date().toISOString()
+const accountError=(code,message)=>Object.assign(new Error(message),{code,statusCode:403})
 const audit = (database,{accountId=null,employeeId=null,username=null,action,success,ipAddress=null,userAgent=null,detail=null,actor=null}) =>
   database.prepare(`INSERT INTO auth_audit_logs(account_id,employee_id,username,action,success,ip_address,user_agent,detail_json,actor) VALUES(?,?,?,?,?,?,?,?,?)`)
     .run(accountId,employeeId,username,action,success?1:0,ipAddress,userAgent,detail?JSON.stringify(detail):null,actor)
@@ -42,7 +43,8 @@ const publicAccount=row=>row&&({
 })
 const accountSql=`SELECT a.*,e.employee_code,e.name employee_name,e.job_role,e.employment_status FROM auth_accounts a JOIN employees e ON e.id=a.employee_id`
 const permissionsFor=(accountId,database)=>database.prepare('SELECT permission FROM auth_account_permissions WHERE account_id=? ORDER BY permission').all(accountId).map(item=>item.permission)
-const withPermissions=(account,database)=>account&&({...account,permissions:permissionsFor(account.id,database)})
+const protectedOwnerId=database=>database.prepare('SELECT owner_account_id FROM company_menu WHERE id=1').get()?.owner_account_id||database.prepare("SELECT id FROM auth_accounts WHERE username='kcadmin' COLLATE NOCASE").get()?.id||null
+const withPermissions=(account,database)=>account&&({...account,permissions:permissionsFor(account.id,database),protectedOwnerAccountId:protectedOwnerId(database)})
 const change = (database,target,field,oldValue,newValue,actor) => {
   if(String(oldValue??'')===String(newValue??'')) return
   database.prepare(`INSERT INTO auth_account_change_history(target_account_id,field_name,old_value,new_value,changed_by_account_id,changed_by) VALUES(?,?,?,?,?,?)`)
@@ -50,8 +52,9 @@ const change = (database,target,field,oldValue,newValue,actor) => {
 }
 const isOwner = account => normalizeRole(account?.role)==='owner_admin'||(!account?.role&&['admin','kcadmin'].includes(String(account?.username||'').toLowerCase()))
 const isOperations = account => normalizeRole(account?.role)==='operations_admin'
-const assertManageable = (actor,target) => {
+const assertManageable = (actor,target,database) => {
   const targetRole=resolvedRole(target)
+  if(target.id===protectedOwnerId(database)&&Number(actor?.id)!==Number(target.id))throw accountError('PROTECTED_OWNER_ACCOUNT','Owner Admin账号受保护')
   if(isOwner(actor)) return
   if(!isOperations(actor) || ['owner_admin','operations_admin'].includes(targetRole)) throw new Error('没有权限管理此账号')
 }
@@ -72,13 +75,14 @@ export function bootstrapAccount(payload,meta={},database=defaultDb){
       .run(employee.lastInsertRowid,username,hashPassword(payload.password),'admin','owner_admin',language(payload.preferredLanguage||'zh'),'Initial Setup')
     audit(database,{accountId:Number(account.lastInsertRowid),employeeId:Number(employee.lastInsertRowid),username,action:'account_bootstrap',success:true,...meta,actor:'Initial Setup'})
     database.exec('COMMIT')
-    return publicAccount(database.prepare(`${accountSql} WHERE a.id=?`).get(account.lastInsertRowid))
+    return withPermissions(publicAccount(database.prepare(`${accountSql} WHERE a.id=?`).get(account.lastInsertRowid)),database)
   }catch(error){database.exec('ROLLBACK');throw error}
 }
 
 export function createAccount(payload,actor,meta={},database=defaultDb){
   const role=normalizeRole(payload.role),username=text(payload.username),employeeId=Number(payload.employeeId)
   if(!SYSTEM_ROLES.has(role))throw new Error('无效账号角色')
+  if(role==='owner_admin'&&!isOwner(actor))throw accountError('FULL_ADMIN_GRANT_FORBIDDEN','没有权限授予全权管理员')
   if(!isOwner(actor)&&!(isOperations(actor)&&!['owner_admin','operations_admin'].includes(role)))throw new Error('没有权限建立此角色账号')
   const employee=employeeId?database.prepare("SELECT id,job_role FROM employees WHERE id=? AND employment_status='active' AND is_active=1").get(employeeId):null
   if(!employee)throw new Error('员工不存在或当前不是Active状态')
@@ -87,7 +91,7 @@ export function createAccount(payload,actor,meta={},database=defaultDb){
   const result=database.prepare(`INSERT INTO auth_accounts(employee_id,username,password_hash,role,system_role,preferred_language,must_change_password,created_by) VALUES(?,?,?,?,?,?,1,?)`)
     .run(employeeId,username,hashPassword(payload.password),legacyRole(role),role,language(payload.preferredLanguage||(['driver','crew'].includes(role)||['Driver','Attendant / Crew'].includes(employee.job_role)?'ms':'en')),actor?.username||actor?.employeeName||'Admin')
   audit(database,{accountId:Number(result.lastInsertRowid),employeeId,username,action:'account_created',success:true,...meta,actor:actor?.username,detail:{systemRole:role}})
-  return publicAccount(database.prepare(`${accountSql} WHERE a.id=?`).get(result.lastInsertRowid))
+  return withPermissions(publicAccount(database.prepare(`${accountSql} WHERE a.id=?`).get(result.lastInsertRowid)),database)
 }
 
 export function listAccounts(actor,database=defaultDb){
@@ -99,24 +103,26 @@ export function listAccounts(actor,database=defaultDb){
 export function updateAccount(id,payload,actor,meta={},database=defaultDb){
   const current=database.prepare(`${accountSql} WHERE a.id=?`).get(id)
   if(!current)throw new Error('账号不存在')
-  assertManageable(actor,current)
+  if(payload.role!=null&&normalizeRole(payload.role)==='owner_admin'&&!isOwner(actor))throw accountError('FULL_ADMIN_GRANT_FORBIDDEN','没有权限授予全权管理员')
+  assertManageable(actor,current,database)
   const currentRole=resolvedRole(current)
   const requestedRole=payload.role==null?currentRole:normalizeRole(payload.role)
   if(!SYSTEM_ROLES.has(requestedRole))throw new Error('无效账号角色')
   const requestedUsername=payload.username==null?current.username:text(payload.username)
   const changesIdentity=requestedRole!==currentRole||requestedUsername.toLowerCase()!==String(current.username).toLowerCase()
   if(changesIdentity&&!isOwner(actor))throw new Error('只有Owner Admin可以修改System Role或Username')
-  if(currentRole==='owner_admin'&&(requestedRole!=='owner_admin'||requestedUsername.toLowerCase()!==String(current.username).toLowerCase()))throw new Error('Owner Admin账号受保护')
-  if(requestedRole==='owner_admin'&&currentRole!=='owner_admin')throw new Error('不可把普通账号提升为Owner Admin')
+  const protectedOwner=current.id===protectedOwnerId(database)
+  if(protectedOwner&&changesIdentity)throw accountError('PROTECTED_OWNER_ACCOUNT','Owner Admin账号受保护')
   if(!requestedUsername)throw new Error('请输入用户名')
   const duplicate=database.prepare('SELECT id FROM auth_accounts WHERE username=? COLLATE NOCASE AND id<>?').get(requestedUsername,id)
   if(duplicate)throw new Error('用户名已经使用')
   const isActive=payload.isActive==null?current.is_active:(payload.isActive?1:0)
   if(isActive&&current.employment_status!=='active'){const error=new Error('STAFF_ACCOUNT_INELIGIBLE');error.code='STAFF_ACCOUNT_INELIGIBLE';throw error}
-  if(currentRole==='owner_admin'&&!isActive){
-    const activeOwners=database.prepare("SELECT COUNT(*) count FROM auth_accounts WHERE is_active=1 AND COALESCE(system_role,role) IN ('owner_admin','admin')").get().count
-    if(activeOwners<=1)throw new Error('不可停用最后一个 Owner Admin')
+  if(currentRole==='owner_admin'&&current.is_active&&(!isActive||requestedRole!=='owner_admin')){
+    const activeOwners=database.prepare(`${accountSql} WHERE a.is_active=1 AND e.employment_status='active'`).all().filter(row=>resolvedRole(row)==='owner_admin').length
+    if(activeOwners<=1)throw accountError('LAST_FULL_ADMIN_REQUIRED','不可停用最后一个 Owner Admin')
   }
+  if(protectedOwner&&!isActive)throw accountError('PROTECTED_OWNER_ACCOUNT','Owner Admin账号受保护')
   database.exec('BEGIN IMMEDIATE')
   try{
     change(database,current,'username',current.username,requestedUsername,actor)
@@ -124,16 +130,18 @@ export function updateAccount(id,payload,actor,meta={},database=defaultDb){
     change(database,current,'is_active',current.is_active,isActive,actor)
     database.prepare(`UPDATE auth_accounts SET username=?,role=?,system_role=?,is_active=?,disabled_at=CASE WHEN ?=0 THEN CURRENT_TIMESTAMP ELSE NULL END,failed_login_count=CASE WHEN ? THEN 0 ELSE failed_login_count END,locked_until=CASE WHEN ? THEN NULL ELSE locked_until END,updated_at=CURRENT_TIMESTAMP WHERE id=?`)
       .run(requestedUsername,legacyRole(requestedRole),requestedRole,isActive,isActive,payload.unlock?1:0,payload.unlock?1:0,id)
-    if(!isActive||payload.password)database.prepare('UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE account_id=? AND revoked_at IS NULL').run(id)
+    if(!isActive||payload.password||changesIdentity)database.prepare('UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE account_id=? AND revoked_at IS NULL').run(id)
     if(payload.password)database.prepare(`UPDATE auth_accounts SET password_hash=?,must_change_password=1,password_changed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(hashPassword(payload.password),id)
     if(Array.isArray(payload.permissions)){
       if(!isOwner(actor))throw new Error('只有Owner Admin可以修改额外权限')
       const previous=permissionsFor(id,database)
       assertReportGrantChange(database,actor,previous,payload.permissions)
+      const next=[...new Set(payload.permissions.map(text).filter(Boolean))]
+      if(previous.length!==next.length||previous.some(permission=>!next.includes(permission)))database.prepare('UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE account_id=? AND revoked_at IS NULL').run(id)
       database.prepare('DELETE FROM auth_account_permissions WHERE account_id=?').run(id)
       const insert=database.prepare('INSERT INTO auth_account_permissions(account_id,permission,granted_by) VALUES(?,?,?)')
-      for(const permission of [...new Set(payload.permissions.map(text).filter(Boolean))])insert.run(id,permission,actor?.username||'Owner Admin')
-      change(database,current,'permissions',JSON.stringify(previous),JSON.stringify([...new Set(payload.permissions.map(text).filter(Boolean))]),actor)
+      for(const permission of next)insert.run(id,permission,actor?.username||'Owner Admin')
+      change(database,current,'permissions',JSON.stringify(previous),JSON.stringify(next),actor)
     }
     audit(database,{accountId:id,employeeId:current.employee_id,username:requestedUsername,action:isActive?'account_updated':'account_disabled',success:true,...meta,actor:actor?.username,detail:{systemRole:requestedRole,isActive:Boolean(isActive),unlocked:Boolean(payload.unlock)}})
     database.exec('COMMIT')
@@ -146,7 +154,7 @@ export function updateOwnPreferences(session,payload,database=defaultDb){
   if(!LANGUAGES.has(preferredLanguage))throw new Error('不支持的语言')
   database.prepare('UPDATE auth_accounts SET preferred_language=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(preferredLanguage,session.id)
   audit(database,{accountId:session.id,employeeId:session.employeeId,username:session.username,action:'preferences_updated',success:true,actor:session.username,detail:{preferredLanguage}})
-  return publicAccount(database.prepare(`${accountSql} WHERE a.id=?`).get(session.id))
+  return withPermissions(publicAccount(database.prepare(`${accountSql} WHERE a.id=?`).get(session.id)),database)
 }
 
 export function login(payload,meta={},database=defaultDb){
@@ -185,7 +193,7 @@ export function changePassword(session,payload,database=defaultDb){
   if(!row||!verifyPassword(payload.currentPassword,row.password_hash))throw new Error('当前密码不正确')
   database.prepare(`UPDATE auth_accounts SET password_hash=?,must_change_password=0,password_changed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?`).run(hashPassword(payload.newPassword),row.id)
   audit(database,{accountId:row.id,employeeId:row.employee_id,username:row.username,action:'password_changed',success:true,actor:row.username})
-  return{ok:true,account:publicAccount(database.prepare(`${accountSql} WHERE a.id=?`).get(row.id))}
+  return{ok:true,account:withPermissions(publicAccount(database.prepare(`${accountSql} WHERE a.id=?`).get(row.id)),database)}
 }
 
 export function listAuthAudit(params={},database=defaultDb){
@@ -196,7 +204,7 @@ export function listAuthAudit(params={},database=defaultDb){
 export function roleCan(role,permission){
   const normalized=normalizeRole(role)
   const map={
-    owner_admin:new Set(['desktop','accounts','account_identity','sensitive_data','system_security','employee_manage','vehicle_manage','gps_capture','gps_review','gps_migration','gps_migration_approve','price_manage','mobile']),
+    owner_admin:new Set(['desktop','accounts','account_identity','sensitive_data','system_security','employee_manage','vehicle_manage','schedule_manage','gps_capture','gps_review','gps_migration','gps_migration_approve','price_manage','mobile','employee_identity_sensitive','employee_payroll_sensitive','employee_sensitive_import','daily_report_full','daily_report_finance']),
     operations_admin:new Set(['desktop','accounts','employee_manage','vehicle_manage','schedule_manage','gps_capture','gps_review','gps_migration','gps_migration_approve','price_manage','mobile']),
     supervisor:new Set(['desktop','gps_capture','gps_review','gps_migration','gps_migration_approve','mobile']),
     office:new Set(['desktop','gps_capture','gps_migration','mobile']),

@@ -1,9 +1,10 @@
 import {reportRecordName} from './reportRecordName.mjs'
 import {validSalesDate} from '../shared/sales.js'
+import {isActivePinnedOwner,isFullAdministrator} from './fullAdministratorAccess.mjs'
 const management=['owner_admin','operations_admin','supervisor','office']
 export const reportPermissions=['daily_report_full','daily_report_finance']
 export function reportAccess(db,account){
- const owner=Boolean(account?.id&&Number(db.prepare('SELECT owner_account_id FROM company_menu WHERE id=1').get()?.owner_account_id)===Number(account.id))
+ const owner=isActivePinnedOwner(db,account,db.prepare('SELECT owner_account_id FROM company_menu WHERE id=1').get()?.owner_account_id)||isFullAdministrator(db,account)
  const permissions=account?.id?db.prepare('SELECT permission FROM auth_account_permissions WHERE account_id=?').all(account.id).map(r=>r.permission):[]
  const allowed=management.includes(account?.role),full=allowed&&(owner||permissions.includes('daily_report_full'))
  return{allowed,owner,full,finance:full||(allowed&&permissions.includes('daily_report_finance')),operations:allowed}
@@ -17,6 +18,7 @@ const privateKey=/password|token|secret|storage|photo|base64|national.?id|bank.?
 export function safeDetails(value){if(Array.isArray(value))return value.map(safeDetails);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([k])=>!privateKey.test(k)).map(([k,v])=>[k,safeDetails(v)]));return value}
 const histories={employee_change_history:'changed_at',employee_role_history:'changed_at',auth_account_change_history:'changed_at',audit_logs:'created_at',dispatch_change_logs:'created_at',master_change_history:'changed_at',branch_gps_history:'created_at',material_price_history:'changed_at',branch_material_price_history:'changed_at',customer_material_pricing_history:'changed_at',branch_material_price_selection_history:'changed_at',branch_occ_price_assignment_history:'changed_at',material_product_category_history:'changed_at',branch_product_price_assignment_history:'changed_at',product_price_group_history:'changed_at',material_master_audit:'changed_at',sales_settlement_audit:'created_at',expense_amount_corrections:'created_at',unloading_corrections:'created_at',temporary_customer_intake_events:'created_at',company_menu_audit:'created_at',vehicle_status_history:'changed_at'}
 const requests={driver_date_requests:['requested_at','reviewed_at'],driver_defer_requests:['requested_at','reviewed_at'],driver_arrangement_requests:['created_at','reviewed_at'],customer_transfer_requests:['requested_at','reviewed_at'],purchase_bill_void_requests:['requested_at','reviewed_at'],expense_correction_requests:['created_at','reviewed_at'],unloading_correction_requests:['created_at','reviewed_at'],temporary_customer_intakes:['created_at','reviewed_at']}
+Object.assign(histories,{purchase_bill_corrections:'created_at',admin_expense_corrections:'created_at'})
 export function dailyReport(db,account,date){
  const access=reportAccess(db,account)
  if(!access.allowed)throw Object.assign(Error('DAILY_REPORT_ACCESS'),{statusCode:403})
@@ -91,19 +93,28 @@ function buildReport(db,access,date){
  }
  for(const r of db.prepare("SELECT * FROM temporary_locations WHERE date(captured_at,'+8 hours')=? OR date(COALESCE(reviewed_at,adopted_at),'+8 hours')=? OR (verification_status='pending_supervisor' AND date(captured_at,'+8 hours')<=?)").all(date,date,date))sections.approvals.push(row(`gps-${r.id}`,branches.get(r.branch_id)?.branch_name||(r.special_request_id?db.prepare('SELECT temporary_customer_name FROM special_collection_requests WHERE id=?').get(r.special_request_id)?.temporary_customer_name:null)||String(r.id),'gps',r.verification_status==='pending_supervisor'?'pending':r.review_decision||r.verification_status,null,null,r.reviewed_by||r.adopted_by||'',r.reviewed_at||r.adopted_at||r.captured_at,{branchId:r.branch_id,branchCode:branches.get(r.branch_id)?.jodoo_branch_id,requestedAt:r.captured_at,reviewedAt:r.reviewed_at||r.adopted_at,reason:r.review_reason,requester:r.captured_by}))
  sections.changes=[]
+ // A full-admin amount correction also writes the legacy amount audit for existing
+ // approval/version consumers. Display its richer audit once, without removing either record.
+ const mirroredExpenseAmounts=new Set(tables.has('admin_expense_corrections')&&tables.has('expense_amount_corrections')?db.prepare(`SELECT amount.id FROM expense_amount_corrections amount
+  JOIN admin_expense_corrections admin ON admin.record_key=amount.record_key AND admin.account_id=amount.account_id AND admin.created_at=amount.created_at AND admin.reason=amount.reason
+   AND json_extract(admin.before_json,'$.record.amountCents')=amount.old_amount_cents AND json_extract(admin.after_json,'$.record.amountCents')=amount.new_amount_cents
+  WHERE date(amount.created_at,'+8 hours')=?`).all(date).map(r=>r.id):[])
  for(const [table,time] of Object.entries(histories)){
   if(!access.full&&table!=='dispatch_change_logs')continue
   for(const r of onDay(table,time)){
+   if(table==='expense_amount_corrections'&&mirroredExpenseAmounts.has(r.id))continue
    // Only Owner/delegated full viewers receive complete business audit payloads.
    if(table==='audit_logs'&&/employee|auth|account|sensitive/.test(r.entity_type))continue
    const parsed=Object.fromEntries(Object.entries(r).map(([k,v])=>[k,k.endsWith('_json')?json(v):v]));
+   const purchaseCorrection=table==='purchase_bill_corrections'?(parsed.after_json?.bill||parsed.before_json?.bill):null
+   const expenseCorrection=table==='admin_expense_corrections'?(parsed.after_json?.record||parsed.before_json?.record):null
    if(!access.full){delete parsed.before_json;delete parsed.after_json}
    if((privateKey.test(r.field_name||'')||/^(home_|bank_)/.test(r.field_name||''))){parsed.old_value='protected';parsed.new_value='protected'}
-   const branch=r.branch_id||(r.entity_type==='branch'?Number(r.entity_id):r.entity_type==='dispatch_stop'?db.prepare('SELECT branch_id FROM dispatch_stops WHERE id=?').get(Number(r.entity_id))?.branch_id:r.entity_type==='branch_schedule'?db.prepare('SELECT branch_id FROM branch_schedules WHERE id=?').get(Number(r.entity_id))?.branch_id:null)
-   const affectedDate=r.dispatch_day_id?db.prepare('SELECT dispatch_date FROM dispatch_days WHERE id=?').get(r.dispatch_day_id)?.dispatch_date:null
+   const branch=purchaseCorrection?.branch_id||r.branch_id||(r.entity_type==='branch'?Number(r.entity_id):r.entity_type==='dispatch_stop'?db.prepare('SELECT branch_id FROM dispatch_stops WHERE id=?').get(Number(r.entity_id))?.branch_id:r.entity_type==='branch_schedule'?db.prepare('SELECT branch_id FROM branch_schedules WHERE id=?').get(Number(r.entity_id))?.branch_id:null)
+   const affectedDate=purchaseCorrection?.service_date||expenseCorrection?.serviceDate||(r.dispatch_day_id?db.prepare('SELECT dispatch_date FROM dispatch_days WHERE id=?').get(r.dispatch_day_id)?.dispatch_date:null)
    parsed.serviceDate=affectedDate
    parsed.branchId=branch ? Number(branch) : null
-   const display=reportRecordName(db,r,branches.get(branch)?.branch_name)
+   const display=purchaseCorrection?{name:[purchaseCorrection.bill_number,branches.get(branch)?.branch_name||purchaseCorrection.branch_name_snapshot].filter(Boolean).join(' · ')}:expenseCorrection?{name:expenseCorrection.documentNumber||r.record_key}:reportRecordName(db,r,branches.get(branch)?.branch_name)
    if(display.nameType)parsed.nameType=display.nameType
    if(table==='dispatch_change_logs'&&['route_approved','route_approval_withdrawn','day_approved','approval_withdrawn'].includes(r.change_type))sections.approvals.push(row(`decision-${r.id}`,display.name,r.change_type,r.change_type.includes('withdraw')?'withdrawn':'approved',null,null,r.actor,r[time],{nameType:display.nameType,serviceDate:affectedDate,reviewedAt:r[time],reason:json(r.after_json)?.reason}))
    sections.changes.push(row(`${table}-${r.id}`,display.name,table,'changed',null,null,r.actor_name||employees.get(Number(r.actor))||r.actor||r.changed_by||'',r[time],{source:table,...parsed}))

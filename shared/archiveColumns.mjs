@@ -25,7 +25,7 @@ export function archiveValue(kind,row,key,sort=false){
  if(!archiveKeys[kind]?.includes(key))return ''
  if(kind==='purchase'&&sort&&['billNumber','customerReceipt'].includes(key))return purchaseNumberSortKey(row.billNumber)
  if(key==='expenseNumber')return row.documentNumber||(row.recordKey?`EXP-${row.expenseType==='employee'?'E':'A'}-${String(row.sourceId).padStart(6,'0')}`:'')
- if(key==='correctionStatus')return sort?Number(row.correctionCount||0):row.correctionCount?'Corrected':'Unchanged'
+ if(key==='correctionStatus'){const count=Number(row.totalCorrectionCount??row.correctionCount??0);return sort?count:count?'Corrected':'Unchanged'}
  if(key==='serviceDateLabel')return sort?text(row.serviceDate):date(row.serviceDate)
  if(key==='issuedTime')return purchaseTime(row.issuedAt)
  if(key==='createdAtLabel')return sort?text(row.createdAt):entered(row.createdAt)

@@ -1,6 +1,7 @@
 import {defaultMenuLayout,validMenuLayout,normalizeMenuLayout,pageMenuIds,overviewMenuIds,overviewSelection} from '../shared/menuLayout.js'
+import {isActivePinnedOwner,isFullAdministrator} from './fullAdministratorAccess.mjs'
 const fail=(code,statusCode)=>Object.assign(Error(code),{code,statusCode})
-export function readMenu(db,account){const row=db.prepare('SELECT * FROM company_menu WHERE id=1').get();return{layout:row?.layout_json?normalizeMenuLayout(JSON.parse(row.layout_json)):defaultMenuLayout(),revision:row?.revision||0,canEdit:Boolean(account?.id&&row?.owner_account_id===Number(account.id))}}
+export function readMenu(db,account){const row=db.prepare('SELECT * FROM company_menu WHERE id=1').get();return{layout:row?.layout_json?normalizeMenuLayout(JSON.parse(row.layout_json)):defaultMenuLayout(),revision:row?.revision||0,canEdit:isActivePinnedOwner(db,account,row?.owner_account_id)||isFullAdministrator(db,account)}}
 export function saveMenu(db,account,payload){
  db.exec('BEGIN IMMEDIATE');try{
  const current=readMenu(db,account)

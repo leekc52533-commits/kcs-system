@@ -1,3 +1,4 @@
+import {adminCorrectionErrors} from '../shared/adminCorrectionErrors.js'
 // Explicit public business messages only. Never expose arbitrary exceptions or SQL.
 const rules=[
  ['ROUTE_NAME_INVALID',400,/^ROUTE_NAME_INVALID$/,()=>({zh:'请输入路线名称，最多60个字符。',en:'Enter a route name of up to 60 characters.',ms:'Masukkan nama laluan sehingga 60 aksara.'})],
@@ -31,6 +32,8 @@ const rules=[
 ]
 export function businessError(error){
  const message=String(error?.message||error||'')
+ const correction=adminCorrectionErrors[error?.code||message]
+ if(correction)return{errorCode:error?.code||message,...correction}
  for(const [errorCode,status,pattern,render] of rules){const match=message.match(pattern);if(match)return{errorCode,status,messages:render(match)}}
  return null
 }

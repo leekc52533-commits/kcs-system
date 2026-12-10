@@ -1,4 +1,8 @@
 import {getWorkCloseCollection,confirmWorkCloseCollection} from './workCloseCollection.mjs'
+import {isFullAdministrator} from './fullAdministratorAccess.mjs'
+import {assertOwnerEmploymentChange} from './protectedOwnerEmployment.mjs'
+import {ensureDocumentCorrectionSchema,getPurchaseCorrection,correctPurchaseBill} from './documentCorrectionService.mjs'
+import {ensureAdminExpenseCorrectionSchema,getAdminExpenseCorrection,correctAdminExpense} from './adminExpenseCorrection.mjs'
 import {completePriorCreditBill} from './purchaseBillingService.mjs'
 import {driverClosures,submitPriorTrip,outstandingClosures} from './previousTripClose.mjs'
 import {writeMemo} from './workMemos.mjs'
@@ -105,6 +109,8 @@ import {applyOptimization,applyWeekOptimization,autoApplyWeekOptimization,decide
 
 const port = Number(process.env.KCS_API_PORT || 8787)
 const host = process.env.KCS_API_HOST || '0.0.0.0'
+ensureDocumentCorrectionSchema(db)
+ensureAdminExpenseCorrectionSchema(db)
 
 function sendJson(response, status, value) {
   if(status>=400&&value?.error&&!value.errorCode)value={...value,...publicError(value.error)}
@@ -322,10 +328,12 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'POST' && /^\/api\/bill-voids\/\d+\/replacement-proof$/.test(url.pathname)) return sendJson(response,201,uploadReplacementProof(Number(url.pathname.split('/')[3]),(await readJson(request)).payload,session,db,{uploadsRoot:uploadsDir}))
     if(request.method==='GET'&&url.pathname==='/api/purchase-bills/backfill-options')return sendJson(response,200,purchaseBackfillOptions(url.searchParams.get('date')||'',session,db))
     if(request.method==='POST'&&url.pathname==='/api/purchase-bills/backfill')return sendJson(response,201,createBackfillPurchase((await readJson(request)).payload,session,db))
-    if (request.method === 'GET' && url.pathname === '/api/purchase-bills') {if(!canViewPurchaseBills(session))return sendJson(response,403,{error:'Purchase Bill archive access is restricted to office staff.'});return sendJson(response,200,{...listPurchaseBillArchive(Object.fromEntries(url.searchParams)),canBackfill:canBackfillPurchase(session)})}
+    if (/^\/api\/purchase-bills\/\d+\/admin-correction$/.test(url.pathname)) {const id=Number(url.pathname.split('/')[3]);if(request.method==='GET')return sendJson(response,200,getPurchaseCorrection(id,session,db));if(request.method==='POST')return sendJson(response,200,correctPurchaseBill(id,(await readJson(request)).payload,session,db));return sendJson(response,405,{error:'Method not allowed'})}
+    if (request.method === 'GET' && url.pathname === '/api/purchase-bills') {if(!canViewPurchaseBills(session))return sendJson(response,403,{error:'Purchase Bill archive access is restricted to office staff.'});return sendJson(response,200,{...listPurchaseBillArchive(Object.fromEntries(url.searchParams)),canBackfill:canBackfillPurchase(session),canAdminCorrect:isFullAdministrator(db,session)})}
     if (request.method === 'GET' && url.pathname === '/api/purchase-bills/export.xlsx') {if(!canViewPurchaseBills(session))return sendJson(response,403,{error:'Purchase Bill archive access is restricted to office staff.'});const file=await purchaseBillsWorkbook(Object.fromEntries(url.searchParams),db,{uploadsRoot:uploadsDir});response.writeHead(200,{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Length':file.buffer.length,'Content-Disposition':`attachment; filename="${billExportFilename('purchases',Object.fromEntries(url.searchParams))}.xlsx"`,'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'});return response.end(file.buffer)}
     if (request.method === 'GET' && /^\/api\/purchase-bills\/proofs\/\d+$/.test(url.pathname)) {if(!canViewPurchaseBills(session))return sendJson(response,403,{error:'Purchase Bill archive access is restricted to office staff.'});const proof=purchasePaymentProofFile(Number(url.pathname.split('/').at(-1)));if(!proof)return sendJson(response,404,{error:'Payment proof not found'});const file=path.resolve(uploadsDir,proof.storage_key),root=path.resolve(uploadsDir)+path.sep;if(!file.startsWith(root)||!fs.existsSync(file))return sendJson(response,404,{error:'Payment proof not found'});response.writeHead(200,{'Content-Type':proof.content_type,'Content-Disposition':'inline','X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'});return fs.createReadStream(file).pipe(response)}
-    if (request.method === 'GET' && url.pathname === '/api/expenses') {if(!canManageCashFloat(session))return sendJson(response,403,{error:'Expense Records access is restricted to office staff.'});return sendJson(response,200,{...listExpenseRecords(Object.fromEntries(url.searchParams)),canCorrect:canCorrectExpense(db,session)})}
+    if (/^\/api\/expenses\/(?:employee|admin)-\d+\/admin-correction$/.test(url.pathname)) {const key=url.pathname.split('/')[3];if(request.method==='GET')return sendJson(response,200,getAdminExpenseCorrection(db,session,key));if(request.method==='POST')return sendJson(response,200,correctAdminExpense(db,session,key,(await readJson(request)).payload));return sendJson(response,405,{error:'Method not allowed'})}
+    if (request.method === 'GET' && url.pathname === '/api/expenses') {if(!canManageCashFloat(session))return sendJson(response,403,{error:'Expense Records access is restricted to office staff.'});return sendJson(response,200,{...listExpenseRecords(Object.fromEntries(url.searchParams)),canCorrect:canCorrectExpense(db,session),canAdminCorrect:isFullAdministrator(db,session)})}
     if(request.method==='GET'&&url.pathname==='/api/expense-corrections')return sendJson(response,200,expenseCorrectionCenter(db,session,url.searchParams.get('q')||''))
     if(request.method==='POST'&&/^\/api\/expense-corrections\/\d+\/(approve|reject)$/.test(url.pathname)){const p=url.pathname.split('/');return sendJson(response,200,decideExpenseCorrection(db,session,Number(p[3]),p[4],(await readJson(request)).payload))}
     if (/^\/api\/expenses\/(?:employee|admin)-\d+\/corrections$/.test(url.pathname)){const key=url.pathname.split('/')[3];if(request.method==='GET')return sendJson(response,200,expenseCorrectionHistory(db,session,key));if(request.method==='POST')return sendJson(response,200,requestExpenseCorrection(db,session,key,(await readJson(request)).payload));return sendJson(response,405,{error:'Method not allowed'})}
@@ -495,7 +503,7 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'GET' && /^\/api\/master-transfer\/[^/]+\/export$/.test(url.pathname)) return sendJson(response,200,masterExport(url.pathname.split('/')[3],{...Object.fromEntries(url.searchParams),changedBy:session.employeeName}))
     if (request.method === 'GET' && url.pathname === '/api/master-transfer/logs') return sendJson(response,200,{items:listTransferLogs()})
     if (request.method === 'POST' && url.pathname === '/api/master-transfer/preview') {const payload=(await readJson(request)).payload;if(payload.module==='employee'&&!canManageEmployees(session))return sendJson(response,403,{error:'没有 Employee 导入权限'});return sendJson(response,200,previewMasterImport(payload))}
-    if (request.method === 'POST' && url.pathname === '/api/master-transfer/commit') {const payload=(await readJson(request)).payload;const batch=db.prepare('SELECT source FROM import_batches WHERE id=?').get(payload.batchId);if(batch?.source==='kcs_master_employee'&&!canManageEmployees(session))return sendJson(response,403,{error:'没有 Employee 导入权限'});return sendJson(response,200,commitMasterImport(payload.batchId,{...payload,changedBy:session.employeeName}))}
+    if (request.method === 'POST' && url.pathname === '/api/master-transfer/commit') {const payload=(await readJson(request)).payload;const batch=db.prepare('SELECT source FROM import_batches WHERE id=?').get(payload.batchId);if(batch?.source==='kcs_master_employee'&&!canManageEmployees(session))return sendJson(response,403,{error:'没有 Employee 导入权限'});return sendJson(response,200,commitMasterImport(payload.batchId,{...payload,changedBy:session.employeeName},db,session))}
     if (request.method === 'GET' && url.pathname === '/api/customer-branches') return sendJson(response, 200, customerBranches(Object.fromEntries(url.searchParams)))
     if (request.method === 'GET' && url.pathname.startsWith('/api/customer-branches/')) {
       const item = customerBranchDetail(decodeURIComponent(url.pathname.slice('/api/customer-branches/'.length)))
@@ -633,6 +641,7 @@ const server = http.createServer(async (request, response) => {
       if(!canManageEmployees(session))return sendJson(response,403,{error:'没有修改员工权限'})
       const id=Number(url.pathname.split('/').at(-1)),payload=(await readJson(request)).payload
       assertEmployeePayloadId(id,payload)
+      assertOwnerEmploymentChange(db,session,id,payload)
       if(Object.hasOwn(payload,'nationalIdNumber')&&!canViewIdentity(session))return sendJson(response,403,{error:'没有身份证资料修改权限'})
       if(['bankName','bankAccountNumber','bankAccountHolderName','epfNumber','socsoNumber'].some(key=>Object.hasOwn(payload,key))&&!canViewPayroll(session))return sendJson(response,403,{error:'没有薪资资料修改权限'})
       return sendJson(response,200,updateEmployee(id,{...payload,changedBy:session.employeeName}))
@@ -641,6 +650,7 @@ const server = http.createServer(async (request, response) => {
       if(!canManageEmployees(session))return sendJson(response,403,{error:'没有办理离职权限'})
       const id=Number(url.pathname.split('/')[3]),payload=(await readJson(request)).payload
       assertEmployeePayloadId(id,payload)
+      assertOwnerEmploymentChange(db,session,id,payload)
       return sendJson(response,200,endEmployeeEmployment(id,{...payload,changedBy:session.employeeName}))
     }
     if (request.method === 'POST' && /^\/api\/employees\/\d+\/rehire$/.test(url.pathname)) {

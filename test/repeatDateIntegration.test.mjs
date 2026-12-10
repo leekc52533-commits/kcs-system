@@ -46,6 +46,22 @@ test('real date approval enforces second confirmation and records it atomically'
 const {ownerApproveDate}=await import('../server/ownerDateApprovalService.mjs')
 const {canDirectApproveDate}=await import('../server/ownerDateApprovalAccess.mjs')
 function pinOwner(db){db.exec("INSERT INTO auth_accounts(id,employee_id,username,password_hash,role) VALUES(77,3,'kcadmin','unused','admin')");db.exec('CREATE TABLE IF NOT EXISTS company_menu(id INTEGER PRIMARY KEY,owner_account_id INTEGER); INSERT OR REPLACE INTO company_menu(id,owner_account_id) VALUES(1,77)')}
+test('pinned owner date approval rejects a disabled account or inactive employee without changing the request',()=>{
+ const {db,ids}=fixture()
+ try{
+  pinOwner(db)
+  const owner={...supervisor,id:77},r=request(db,ids[0])
+  assert.equal(canDirectApproveDate(db,owner),true)
+  db.exec('UPDATE auth_accounts SET is_active=0 WHERE id=77')
+  assert.equal(canDirectApproveDate(db,owner),false)
+  assert.throws(()=>ownerApproveDate(r.id,owner,db),{code:'OWNER_DATE_APPROVAL_ONLY'})
+  db.exec("UPDATE auth_accounts SET is_active=1 WHERE id=77;UPDATE employees SET employment_status='inactive' WHERE id=3")
+  assert.equal(canDirectApproveDate(db,owner),false)
+  assert.throws(()=>ownerApproveDate(r.id,owner,db),{code:'OWNER_DATE_APPROVAL_ONLY'})
+  assert.equal(db.prepare('SELECT status FROM driver_date_requests WHERE id=?').get(r.id).status,'pending')
+  assert.equal(db.prepare('SELECT owner_account_id FROM company_menu').get().owner_account_id,77)
+ }finally{db.close()}
+})
 test('pinned owner approves a third date change with no form fields, retaining audit and empty proof',()=>{
  const{db,ids}=fixture()
  try{
@@ -73,5 +89,29 @@ test('owner shortcut cannot schedule a closed branch and leaves approval unchang
   const r=request(db,ids[0]);db.exec("UPDATE branches SET lifecycle_status='CLOSED',status='closed',is_active=0 WHERE id=1")
   assert.throws(()=>ownerApproveDate(r.id,{...supervisor,id:77},db),{code:'DATE_BRANCH_INACTIVE'})
   assert.equal(db.prepare('SELECT status FROM driver_date_requests WHERE id=?').get(r.id).status,'pending')
+ }finally{db.close()}
+})
+
+
+test('verified full administrator shares direct-date approval while stale, disabled and spoofed roles are rejected',()=>{
+ const{db,ids}=fixture()
+ try{
+  pinOwner(db)
+  db.exec("INSERT INTO auth_accounts(id,employee_id,username,password_hash,role,system_role,is_active) VALUES(78,2,'fulladmin','unused','admin','owner_admin',1)")
+  const admin={...supervisor,id:78,employeeId:2,employeeName:'Full Admin',role:'owner_admin'}
+  assert.equal(canDirectApproveDate(db,admin),true)
+  assert.equal(canDirectApproveDate(db,{...admin,role:'operations_admin'}),false)
+  db.exec("UPDATE auth_accounts SET system_role='operations_admin' WHERE id=78")
+  assert.equal(canDirectApproveDate(db,admin),false)
+  db.exec("UPDATE auth_accounts SET system_role='owner_admin',is_active=0 WHERE id=78")
+  assert.equal(canDirectApproveDate(db,admin),false)
+  db.exec("UPDATE auth_accounts SET is_active=1 WHERE id=78;UPDATE employees SET employment_status='inactive' WHERE id=2")
+  assert.equal(canDirectApproveDate(db,admin),false)
+  db.exec("UPDATE employees SET employment_status='active' WHERE id=2")
+  db.prepare('UPDATE dispatch_stops SET route_number=1 WHERE id=?').run(ids[0])
+  const r=request(db,ids[0]),result=ownerApproveDate(r.id,admin,db)
+  assert.equal(result.status,'approved')
+  assert.equal(db.prepare('SELECT owner_account_id FROM company_menu WHERE id=1').get().owner_account_id,77)
+  assert.equal(JSON.parse(db.prepare("SELECT after_json FROM audit_logs WHERE action='owner_date_direct_approved'").get().after_json).accountId,78)
  }finally{db.close()}
 })
