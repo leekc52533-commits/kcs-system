@@ -1,4 +1,4 @@
-import CenteredNotice from './CenteredNotice.jsx'
+import CenteredNotice,{showCenteredNotice} from './CenteredNotice.jsx'
 import {reportWord} from '../shared/dailyReportWords.js'
 import {useRef,useState} from 'react'
 import PasswordInput from './PasswordInput.jsx'
@@ -19,14 +19,15 @@ export default function EmployeeAccountCard({employee,actor,refresh,blocked=fals
  const [draft,setDraft]=useState({username:employee.username||employee.employeeCode,role:employee.systemRole||'driver'}),[newAccount,setNewAccount]=useState(null),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
  const allowed=canManage(actor)&&(owner||!['owner_admin','operations_admin'].includes(employee.systemRole))
  const pending=useRef({}),[permissions,setPermissions]=useState(employee.accountPermissions||[]),[active,setActive]=useState(employee.accountActive)
- const queue=(payload,create=false)=>{pending.current={...pending.current,...payload};stage(async()=>{const body={...pending.current};if((create||body.password)&&passwordMessage(body.password,t))throw new Error(passwordMessage(body.password,t));await api(create?'/api/auth/accounts':`/api/auth/accounts/${employee.accountId}`,{method:create?'POST':'PATCH',body:JSON.stringify(body)});pending.current={};setPassword('');setMessage(t('account.updated'))})}
+ const notifyUnlock=key=>{const notice=t(key);setMessage(notice);showCenteredNotice(notice)}
+ const queue=(payload,create=false)=>{pending.current={...pending.current,...payload};stage(async()=>{const body={...pending.current};if((create||body.password)&&passwordMessage(body.password,t))throw new Error(passwordMessage(body.password,t));await api(create?'/api/auth/accounts':`/api/auth/accounts/${employee.accountId}`,{method:create?'POST':'PATCH',body:JSON.stringify(body)});pending.current={};setPassword('');if(body.unlock)notifyUnlock('account.unlocked');else setMessage(t('account.updated'))})}
  const changeAccount=next=>{setDraft(next);if(stage)queue(next)}
  const changeNewAccount=next=>{setNewAccount(next);if(stage){pending.current={};if(next)queue({...next,employeeId:employee.id,username:next.username.trim()||employee.employeeCode},true);else stage(async()=>{})}}
  const update=async(payload,create=false)=>{
-  if(stage){queue(payload,create);return}
+  if(stage){queue(payload,create);if(payload.unlock){setError('');notifyUnlock('account.unlockPending')}return}
   setError('');setMessage('');if((create||payload.password)&&passwordMessage(payload.password,t)){setError(passwordMessage(payload.password,t));return}
   setBusy(true)
-  try{await api(create?'/api/auth/accounts':`/api/auth/accounts/${employee.accountId}`,{method:create?'POST':'PATCH',body:JSON.stringify(payload)});setPassword('');setNewAccount(null);await refresh();setMessage(t('account.updated'))}catch(e){setError(e.message)}finally{setBusy(false)}
+  try{await api(create?'/api/auth/accounts':`/api/auth/accounts/${employee.accountId}`,{method:create?'POST':'PATCH',body:JSON.stringify(payload)});setPassword('');setNewAccount(null);if(payload.unlock)notifyUnlock('account.unlocked');await refresh();if(!payload.unlock)setMessage(t('account.updated'))}catch(e){setError(e.message)}finally{setBusy(false)}
  }
  return <div className="employee-account-card">{blocked&&<p>{t('staff.saveFirst')}</p>}<fieldset disabled={busy||blocked}>{error&&<CenteredNotice>{error}</CenteredNotice>}{message&&<div role="status">{message}</div>}{employee.accountId?<>
  <p>{t('list.accountStatus')}: <b>{t(active?'common.active':'common.disabled')}</b></p>
