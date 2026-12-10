@@ -1,3 +1,4 @@
+import {attachWorkCloseReasons} from './workCloseReasons.mjs'
 import {createHash} from 'node:crypto'
 import {db as defaultDb} from './database.mjs'
 import {withImmediateTransaction} from './branchServiceDateGuard.mjs'
@@ -26,14 +27,21 @@ function stops(db,id,prior=false){return db.prepare(`SELECT s.*,b.branch_name na
 const version=rows=>createHash('sha256').update(JSON.stringify(rows)).digest('hex')
 function view(db,t,prior=false){const rows=stops(db,t.id,prior);return{tripId:t.id,date:t.dispatch_date,driverName:t.driverName,plate:t.plate,tripStatus:t.execution_status,stops:rows,version:version(rows)}}
 function audit(db,t,ctx,type,data){db.prepare("INSERT INTO dispatch_change_logs(dispatch_day_id,actor,change_type,entity_type,entity_id,after_json,requires_reapproval) VALUES(?,?,?,'dispatch_trip',?,?,0)").run(t.dispatch_day_id,String(ctx.employeeName||ctx.employeeId),type,String(t.id),JSON.stringify(data))}
-export function getWorkClose(id,ctx={},db=defaultDb){const t=trip(db,id);owner(db,t,ctx);return{...view(db,t),request:db.prepare('SELECT id,status,reason,review_reason reviewReason FROM trip_work_close_requests WHERE trip_id=? ORDER BY id DESC LIMIT 1').get(t.id)||null}}
+export function getWorkClose(id,ctx={},db=defaultDb){
+ const t=trip(db,id);owner(db,t,ctx)
+ const request=db.prepare('SELECT id,status,reason,review_reason reviewReason,submitted_stops_json FROM trip_work_close_requests WHERE trip_id=? ORDER BY id DESC LIMIT 1').get(t.id)
+ if(request){request.reportedStops=JSON.parse(request.submitted_stops_json).filter(s=>s.driverReason);delete request.submitted_stops_json}
+ return{...view(db,t),request:request||null}
+}
 export function requestWorkClose(id,payload={},ctx={},db=defaultDb){return withImmediateTransaction(db,()=>{
- const t=trip(db,id);owner(db,t,ctx);const reason=reasonOf(payload)
+ const t=trip(db,id);owner(db,t,ctx)
  if(t.execution_status!=='in_progress')fail('WORK_CLOSE_STATE')
  const old=db.prepare("SELECT id,status FROM trip_work_close_requests WHERE trip_id=? AND status='pending'").get(t.id);if(old)return old
  const data=view(db,t);if(payload.version!==data.version)fail('WORK_CLOSE_STALE')
- const result=db.prepare('INSERT INTO trip_work_close_requests(trip_id,employee_id,service_date,reason,submitted_stops_json) VALUES(?,?,?,?,?)').run(t.id,ctx.employeeId,t.dispatch_date,reason,JSON.stringify(data.stops))
- const requestId=Number(result.lastInsertRowid);audit(db,t,ctx,'work_close_requested',{requestId,reason,stops:data.stops});return{id:requestId,status:'pending'}
+ const rows=attachWorkCloseReasons(data.stops,payload.reasons)
+ const reason=typeof payload.reason==='string'?payload.reason.trim():'';if(reason.length>500)fail('WORK_CLOSE_REASON',400)
+ const result=db.prepare('INSERT INTO trip_work_close_requests(trip_id,employee_id,service_date,reason,submitted_stops_json) VALUES(?,?,?,?,?)').run(t.id,ctx.employeeId,t.dispatch_date,reason,JSON.stringify(rows))
+ const requestId=Number(result.lastInsertRowid);audit(db,t,ctx,'work_close_requested',{requestId,reason,stops:rows});return{id:requestId,status:'pending'}
 })}
 export function listWorkClose(ctx={},db=defaultDb){manager(ctx);return db.prepare("SELECT * FROM trip_work_close_requests WHERE status='pending' ORDER BY id").all().map(r=>({...view(db,trip(db,r.trip_id),r.service_date<today(ctx)),reportedStops:JSON.parse(r.submitted_stops_json).filter(s=>s.driverReason),id:r.id,reason:r.reason,requestedAt:r.requested_at}))}
 export function workCloseTargets(ctx={},db=defaultDb){manager(ctx);return db.prepare(`SELECT t.id tripId,v.registration_number plate,e.name driverName FROM dispatch_trips t JOIN dispatch_days dd ON dd.id=t.dispatch_day_id JOIN dispatches d ON d.id=t.dispatch_id JOIN vehicles v ON v.id=d.vehicle_id JOIN employees e ON e.id=d.driver_id WHERE dd.dispatch_date=? AND dd.status='in_progress' AND t.execution_status='in_progress' AND t.completed_at IS NULL AND e.is_active=1 AND e.employment_status='active' AND (LOWER(TRIM(e.job_role))='driver' OR EXISTS(SELECT 1 FROM employee_job_roles er WHERE er.employee_id=e.id AND er.role='Driver' AND er.is_active=1)) AND v.operational_status IN ('active','available') AND v.status IN ('available','assigned') ORDER BY v.registration_number,t.id`).all(today(ctx))}

@@ -11,24 +11,64 @@ after(()=>vite.close())
 const{WorkCloseRequest,WorkCloseApprovals}=await vite.ssrLoadModule('/src/WorkClose.jsx'),{I18nProvider}=await vite.ssrLoadModule('/src/i18n.jsx')
 const change=async(n,value)=>act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set.call(n,value);n.dispatchEvent(new Event('input',{bubbles:true}))})
 const reply=data=>({ok:true,json:async()=>data})
-test('employee submits one snapshot, keeps failed draft, and shows protected customer separately in all languages',async()=>{
+const select=async(n,value)=>act(async()=>{n.value=value;n.dispatchEvent(new Event('change',{bubbles:true}))})
+const openDetails=async node=>act(async()=>{const toggled=new Promise(resolve=>node.addEventListener('toggle',resolve,{once:true}));node.open=true;await toggled})
+test('today requires a reason for every unfinished customer, keeps failed drafts and shows submitted reasons in all languages',async()=>{
  for(const language of ['zh','en','ms']){
- let sent=null,fail=true;const data={tripId:1,tripStatus:'in_progress',version:'v1',request:null,stops:[{id:1,branchCode:'B1',name:'First area',canArrange:true},{id:2,branchCode:'B2',name:'Cash customer',issue:'proof',canArrange:false}]}
+ let sent=null,fail=true;const data={tripId:1,tripStatus:'in_progress',version:'v1',request:null,stops:[{id:1,branchCode:'B1',name:'First area',canArrange:true},{id:2,branchCode:'B2',name:'Cash customer',issue:'proof',canArrange:false},{id:3,branchCode:'B3',name:'Completed customer',status:'completed'},{id:4,branchCode:'B4',name:'Cancelled customer',status:'cancelled'}]}
  globalThis.fetch=async(url,options={})=>{if(options.method==='POST'){sent=JSON.parse(options.body);return fail?{ok:false,status:409,headers:{get:()=>''},json:async()=>({code:'WORK_CLOSE_STALE'})}:reply({status:'pending'})}return reply(data)}
  const root=createRoot(document.getElementById('root'))
  try{
- await act(async()=>root.render(React.createElement(I18nProvider,{language},React.createElement(WorkCloseRequest,{tripId:1}))));
- const details=document.querySelector('details');await act(async()=>{details.open=true;details.dispatchEvent(new Event('toggle'))})
- assert.match(document.body.textContent,/First area/);assert.match(document.body.textContent,/Cash customer/)
- const input=document.querySelector('textarea');await change(input,'Staff shortage')
- await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
- assert.deepEqual(sent,{reason:'Staff shortage',version:'v1'});assert.equal(input.value,'Staff shortage');assert.ok(document.querySelector('[role="alertdialog"]'))
- fail=false;data.request={status:'pending'}
- await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
- assert.equal(document.querySelector('form'),null);assert.ok(document.querySelector('[role="status"]'))
+  await act(async()=>root.render(React.createElement(I18nProvider,{language},React.createElement(WorkCloseRequest,{tripId:1}))));
+  await openDetails(document.querySelector('details'))
+  assert.match(document.body.textContent,/First area/);assert.match(document.body.textContent,/Cash customer/)
+  assert.doesNotMatch(document.body.textContent,/Completed customer|Cancelled customer/)
+  assert.equal(document.querySelectorAll('select').length,2)
+  const button=document.querySelector('form button');assert.equal(button.disabled,true)
+  const [first,second]=document.querySelectorAll('select');await select(first,'time')
+  assert.equal(button.disabled,true)
+  await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
+  assert.equal(sent,null)
+  await select(second,'other');const input=document.querySelector('textarea')
+  await change(input,'   ');assert.equal(button.disabled,true)
+  await change(input,'Staff shortage');assert.equal(button.disabled,false)
+  await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
+  const time={zh:'来不及去收货',en:'Ran out of time',ms:'Tidak sempat pergi'}[language]
+  assert.deepEqual(sent,{version:'v1',reasons:[{stopId:1,reason:time},{stopId:2,reason:'Staff shortage'}]})
+  assert.equal(input.value,'Staff shortage');assert.equal(first.value,'time');assert.ok(document.querySelector('[role="alertdialog"]'))
+  fail=false;data.request={status:'pending',reportedStops:[{id:1,name:'First area',branchCode:'B1',driverReason:time},{id:2,name:'Cash customer',branchCode:'B2',driverReason:'Staff shortage'}]}
+  await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
+  assert.equal(document.querySelector('form'),null);assert.ok(document.querySelector('[role="status"]'))
+  assert.match(document.body.textContent,/Staff shortage/)
  }finally{await act(async()=>root.unmount())}
  }
 })
+test('today refresh preserves reasons by customer ID, requires new customers and drops completed customers from submission',async()=>{
+ let data={tripId:1,tripStatus:'in_progress',version:'v1',request:null,stops:[{id:1,branchCode:'B1',name:'Remaining',canArrange:true},{id:2,branchCode:'B2',name:'Later completed',canArrange:true}]},sent=null,fail=true
+ globalThis.fetch=async(url,options={})=>{if(options.method==='POST'){sent=JSON.parse(options.body);return fail?{ok:false,status:409,headers:{get:()=>''},json:async()=>({code:'WORK_CLOSE_STALE'})}:reply({status:'pending'})}return reply(data)}
+ const root=createRoot(document.getElementById('root'))
+ try{
+  await act(async()=>root.render(React.createElement(I18nProvider,{language:'zh'},React.createElement(WorkCloseRequest,{tripId:1}))))
+  await openDetails(document.querySelector('details'))
+  await select(document.querySelector('[data-stop-id="1"] select'),'other');await change(document.querySelector('textarea'),'Customer closed')
+  await select(document.querySelector('[data-stop-id="2"] select'),'returned')
+  await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
+  assert.ok(sent)
+  data={...data,version:'v2',stops:[{id:3,branchCode:'B3',name:'New customer',issue:'bill',canArrange:false},{id:1,branchCode:'B1',name:'Remaining',canArrange:true}]}
+  await act(async()=>document.querySelector('details > button').click())
+  assert.equal(document.querySelector('[data-stop-id="1"] select').value,'other')
+  assert.equal(document.querySelector('textarea').value,'Customer closed')
+  assert.equal(document.querySelector('[data-stop-id="2"]'),null)
+  assert.equal(document.querySelector('form button').disabled,true)
+  sent=null
+  await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
+  assert.equal(sent,null)
+  await select(document.querySelector('[data-stop-id="3"] select'),'time');fail=false
+  await act(async()=>document.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
+  assert.deepEqual(sent,{version:'v2',reasons:[{stopId:3,reason:'来不及去收货'},{stopId:1,reason:'Customer closed'}]})
+ }finally{await act(async()=>root.unmount())}
+})
+
 test('supervisor approves billed and unfinished customers without arrangements or an approval reason in all languages',async()=>{
  for(const [language,label] of [['zh','批准结束'],['en','Approve ending trip'],['ms','Luluskan tamat perjalanan']]){
   const data={items:[{id:1,tripId:1,date:'2026-11-16',driverName:'Driver',plate:'CAR1',reason:'Short staffed',version:'v1',reportedStops:[{id:2,branchCode:'B2',name:'Untouched',driverReason:'Could not return'}],stops:[{id:1,branchCode:'B1',name:'Billed',issue:'bill',canArrange:false},{id:2,branchCode:'B2',name:'Untouched',routeNumber:1,canArrange:true}]}]}

@@ -1,3 +1,4 @@
+import {attachWorkCloseReasons} from './workCloseReasons.mjs'
 import {kuchingDate} from '../shared/kuchingTime.js'
 import {activeRouteDriver} from './routeDriverAuthorization.mjs'
 import {withImmediateTransaction} from './branchServiceDateGuard.mjs'
@@ -42,9 +43,7 @@ export function submitPriorTrip(id,payload,ctx,db){
  return withImmediateTransaction(db,()=>{
   const trip=driverClosures(ctx,db).find(t=>t.tripId===id)
   if(!trip)fail('WORK_CLOSE_STALE')
-  const reasons=payload?.reasons
-  if(!Array.isArray(reasons)||reasons.length!==trip.stops.length||!trip.stops.every(s=>reasons.some(r=>r?.stopId===s.id&&typeof r.reason==='string'&&r.reason.trim()&&r.reason.trim().length<=500)))fail('WORK_CLOSE_REASON',400)
-  const rows=trip.stops.map(s=>({...s,driverReason:reasons.find(r=>r.stopId===s.id).reason.trim()}))
+  const rows=attachWorkCloseReasons(trip.stops,payload?.reasons)
   const existing=db.prepare("SELECT id,status FROM trip_work_close_requests WHERE trip_id=? AND employee_id=? AND status IN ('pending','approved') ORDER BY id DESC LIMIT 1").get(id,ctx.employeeId)
   if(!rows.length){
    finishPriorTrip(db,id,ctx)

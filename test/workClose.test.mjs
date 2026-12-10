@@ -45,7 +45,9 @@ function twoCars(){
 
 import {getWorkClose,requestWorkClose,listWorkClose,listWorkCloseHistory,reviewWorkClose} from '../server/workCloseService.mjs'
 function setup(){const f=fixture();f.db.exec("INSERT INTO weekly_route_plans(name,source_name,created_by) VALUES('Current','Test','Supervisor');INSERT INTO weekly_route_definitions(plan_id,route_number,display_name) VALUES(1,1,'One'),(1,2,'Two');UPDATE dispatch_stops SET route_number=CASE WHEN branch_id=1 THEN 1 ELSE 2 END");return f}
-function submit(f){return requestWorkClose(f.tripId,{reason:'Two areas / staff shortage',version:getWorkClose(f.tripId,context,f.db).version},context,f.db)}
+function submit(f){const data=getWorkClose(f.tripId,context,f.db);return requestWorkClose(f.tripId,{version:data.version,reasons:data.stops.map(s=>({stopId:s.id,reason:'Could not return'}))},context,f.db)}
+// Fixture for requests created by versions that did not yet require per-customer reasons.
+function submitLegacy(f,ctx=context){const data=getWorkClose(f.tripId,ctx,f.db);const r=f.db.prepare('INSERT INTO trip_work_close_requests(trip_id,employee_id,service_date,reason,submitted_stops_json) VALUES(?,?,?,?,?)').run(f.tripId,ctx.employeeId,ctx.today,'Legacy report',JSON.stringify(data.stops));return{id:Number(r.lastInsertRowid),status:'pending'}}
 function review(f,r,actions,ctx=manager){return reviewWorkClose(r.id,{decision:'approved',reason:'Arranged outstanding customers',version:listWorkClose(ctx,f.db).find(x=>x.id===r.id).version,actions},ctx,f.db)}
 function moves(f){return getWorkClose(f.tripId,context,f.db).stops.map(s=>({stopId:s.id,kind:'reschedule',targetDate:'2026-11-17',routeNumber:s.routeNumber}))}
 test('one request covers both routes, requires active assigned driver and is idempotent',()=>{
@@ -166,7 +168,7 @@ test('approved work still blocks next-day departure until every customer reason 
  const f=setup(),{db}=f,today='2026-11-17',ctx={...context,today}
  try{
   db.prepare("UPDATE dispatch_stops SET override_note='driver_deferred' WHERE id=?").run(f.stops[1])
-  const r=submit(f)
+  const r=submitLegacy(f)
   reviewWorkClose(r.id,{decision:'approved',version:listWorkClose(manager,db)[0].version},manager,db)
   const tripBefore=db.prepare('SELECT * FROM dispatch_trips WHERE id=?').get(f.tripId),requestBefore=db.prepare('SELECT * FROM trip_work_close_requests WHERE id=?').get(r.id)
   const day=db.prepare('SELECT id FROM dispatch_days WHERE dispatch_date=?').get(today).id
@@ -196,7 +198,7 @@ test('rollout uses dispatch date: exempt Nov 10, keep its pending request, enfor
   db.prepare('UPDATE dispatch_days SET dispatch_date=? WHERE id=?').run('2026-11-10',day)
   const legacyCtx={...context,today:'2026-11-10'}
   const version=getWorkClose(f.tripId,legacyCtx,db).version
-  const request=requestWorkClose(f.tripId,{reason:'Still outstanding',version},legacyCtx,db)
+  const request=submitLegacy(f,legacyCtx)
   assert.deepEqual(driverClosures({...context,today:'2026-11-11'},db),[])
   assert.deepEqual(outstandingClosures(db,'2026-11-12'),[])
   assert.equal(listWorkClose({...manager,today:'2026-11-12'},db)[0].id,request.id)
@@ -304,9 +306,9 @@ test('approved completed trip leaves next-day gate after its final Credit collec
  const f=setup(),{db}=f,ctx={...context,today:'2026-11-17',now:new Date('2026-11-17T01:00:00Z')},[cash,credit]=f.stops
  try{
   db.prepare("UPDATE dispatch_stops SET status='completed' WHERE id=?").run(cash)
-  const first=submit(f)
+  const first=submitLegacy(f)
   reviewWorkClose(first.id,{decision:'rejected',reason:'Check again'},manager,db)
-  const r=submit(f)
+  const r=submitLegacy(f)
   reviewWorkClose(r.id,{decision:'approved',version:listWorkClose(manager,db)[0].version},manager,db)
   const before=db.prepare('SELECT * FROM trip_work_close_requests WHERE id=?').get(r.id),t=db.prepare('SELECT * FROM dispatch_trips WHERE id=?').get(f.tripId)
   assert.equal(driverClosures(ctx,db).length,1)
@@ -316,5 +318,39 @@ test('approved completed trip leaves next-day gate after its final Credit collec
   assert.deepEqual(driverClosures({...ctx,today:'2026-11-18'},db),[])
   assert.deepEqual(db.prepare('SELECT * FROM trip_work_close_requests WHERE id=?').get(r.id),before)
   assert.deepEqual(db.prepare('SELECT * FROM dispatch_trips WHERE id=?').get(f.tripId),t)
+ }finally{db.close()}
+})
+
+test('today requires one trimmed reason per unfinished customer, including billed and deferred stops',()=>{
+ const f=setup(),{db}=f
+ try{
+  arrive(db,f.stops[0]);createPurchaseBill(f.stops[0],{weightMethod:'on_site',printChoice:'no_print',items:[{productId:f.productId,quantity:10}]},context,db)
+  db.prepare("UPDATE dispatch_stops SET override_note='driver_deferred' WHERE id=?").run(f.stops[1])
+  const data=getWorkClose(f.tripId,context,db),reasons=data.stops.map(s=>({stopId:s.id,reason:' Could not return '})),before=db.prepare('SELECT * FROM dispatch_stops').all(),bills=db.prepare('SELECT * FROM purchase_bills').all()
+  for(const invalid of [undefined,[],reasons.slice(1),[reasons[0],reasons[0]],reasons.map((r,i)=>i?{...r,stopId:9999}:r),reasons.map((r,i)=>i?{...r,reason:' \n '}:r),reasons.map((r,i)=>i?{...r,reason:'x'.repeat(501)}:r)]){
+   assert.throws(()=>requestWorkClose(f.tripId,{version:data.version,reason:'Whole trip reason is not enough',reasons:invalid},context,db),{code:'WORK_CLOSE_REASON'})
+   assert.equal(db.prepare('SELECT COUNT(*) n FROM trip_work_close_requests').get().n,0)
+  }
+  const r=requestWorkClose(f.tripId,{version:data.version,reasons},context,db)
+  const report=getWorkClose(f.tripId,context,db).request.reportedStops
+  assert.equal(report.length,2);assert.ok(report.every(s=>s.driverReason==='Could not return'))
+  assert.deepEqual(listWorkClose(manager,db)[0].reportedStops,report)
+  assert.deepEqual(db.prepare('SELECT * FROM dispatch_stops').all(),before);assert.deepEqual(db.prepare('SELECT * FROM purchase_bills').all(),bills)
+  assert.equal(requestWorkClose(f.tripId,{version:data.version,reasons},context,db).id,r.id)
+  assert.deepEqual(driverClosures({...context,today:'2026-11-17'},db),[])
+  reviewWorkClose(r.id,{decision:'approved',version:listWorkClose(manager,db)[0].version},manager,db)
+  assert.deepEqual(driverClosures({...context,today:'2026-11-17'},db),[])
+ }finally{db.close()}
+})
+test('completed customers need no reason and stale stop lists must be refreshed before submitting',()=>{
+ const f=setup(),{db}=f
+ try{
+  const old=getWorkClose(f.tripId,context,db)
+  db.prepare("UPDATE dispatch_stops SET status='completed' WHERE id=?").run(f.stops[0])
+  assert.throws(()=>requestWorkClose(f.tripId,{version:old.version,reasons:old.stops.map(s=>({stopId:s.id,reason:'No time'}))},context,db),{code:'WORK_CLOSE_STALE'})
+  const current=getWorkClose(f.tripId,context,db)
+  assert.deepEqual(current.stops.map(s=>s.id),[f.stops[1]])
+  requestWorkClose(f.tripId,{version:current.version,reasons:[{stopId:f.stops[1],reason:'No time'}]},context,db)
+  assert.deepEqual(listWorkClose(manager,db)[0].reportedStops.map(s=>s.id),[f.stops[1]])
  }finally{db.close()}
 })
