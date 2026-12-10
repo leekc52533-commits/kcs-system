@@ -15,7 +15,7 @@ import {ownLeave,requestLeave,pendingLeave,reviewLeave} from './leaveService.mjs
 import {isEmployeeBillVoidRoute} from './billVoidRouteAccess.mjs'
 import {reviewDateWithSystemChange,dateSystemReview} from './dateSystemReviewService.mjs'
 import {dateEvidenceForViewer,dateEvidence} from './dateRequestEvidenceService.mjs'
-import {getWorkClose,requestWorkClose,listWorkClose,workCloseTargets,reviewWorkClose} from './workCloseService.mjs'
+import {getWorkClose,requestWorkClose,listWorkClose,listWorkCloseHistory,workCloseTargets,reviewWorkClose} from './workCloseService.mjs'
 import {attendanceSetup,saveAttendanceSetup,attendanceStatus,clockIn,attendanceDaily,requestAttendance,attendanceRequests,reviewAttendance} from './attendanceService.mjs'
 import {collectionAccess,setCollectionAccess,collectionDispatchOptions,dispatchOpenCollection} from './flexibleCollectionService.mjs'
 import {startIncomeScheduler,incomeNotifications,readIncomeNotification} from './incomeNotifications.mjs'
@@ -301,7 +301,7 @@ const server = http.createServer(async (request, response) => {
       if(request.method==='GET')return sendJson(response,200,getWorkCloseCollection(requestId,stopId,session))
       if(request.method==='POST')return sendJson(response,200,confirmWorkCloseCollection(requestId,stopId,(await readJson(request)).payload,session))
     }
-    if(request.method==='GET'&&url.pathname==='/api/dispatch/work-close')return sendJson(response,200,{items:listWorkClose(session),targets:workCloseTargets(session),unreported:outstandingClosures(db,kuchingDate())})
+    if(request.method==='GET'&&url.pathname==='/api/dispatch/work-close')return sendJson(response,200,{items:listWorkClose(session),history:listWorkCloseHistory(session),targets:workCloseTargets(session),unreported:outstandingClosures(db,kuchingDate())})
     if(request.method==='POST'&&/^\/api\/dispatch\/work-close\/\d+$/.test(url.pathname))return sendJson(response,200,reviewWorkClose(Number(url.pathname.split('/')[4]),(await readJson(request)).payload,session))
     if(request.method==='GET'&&url.pathname==='/api/dispatch/trip-exceptions')return sendJson(response,200,listTripExceptions(url.searchParams.get('date'),session))
     if(request.method==='POST'&&/^\/api\/dispatch\/trip-exceptions\/(stops|trips)\/\d+\/(cancel|complete)$/.test(url.pathname)){

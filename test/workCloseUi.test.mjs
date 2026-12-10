@@ -29,17 +29,23 @@ test('employee submits one snapshot, keeps failed draft, and shows protected cus
  }finally{await act(async()=>root.unmount())}
  }
 })
-test('supervisor cannot approve protected records; reschedule and transfer choices are available for untouched customers',async()=>{
- const data={items:[{id:1,tripId:1,date:'2026-09-21',driverName:'Driver',plate:'CAR1',reason:'Short staffed',version:'v1',stops:[{id:1,branchCode:'B1',name:'Protected',issue:'proof',canArrange:false},{id:2,branchCode:'B2',name:'Untouched',routeNumber:1,canArrange:true}]}],targets:[{tripId:2,plate:'CAR2',driverName:'Other'}]}
- globalThis.fetch=async url=>reply(url.includes('/options')?{routes:[{routeNumber:1,name:'Route A'}]}:data)
- const root=createRoot(document.getElementById('root'))
- try{
- await act(async()=>root.render(React.createElement(I18nProvider,{language:'zh'},React.createElement(WorkCloseApprovals))))
- await change(document.querySelector('textarea'),'Arranged')
- const buttons=[...document.querySelectorAll('button')];assert.equal(buttons.find(b=>b.textContent==='安排客户并批准结束').disabled,true)
- assert.ok([...document.querySelectorAll('option')].some(n=>n.textContent==='转给其他车辆'))
- assert.match(document.body.textContent,/缺现金付款凭证/)
- }finally{await act(async()=>root.unmount())}
+test('supervisor approves billed and unfinished customers without arrangements or an approval reason in all languages',async()=>{
+ for(const [language,label] of [['zh','批准结束'],['en','Approve ending trip'],['ms','Luluskan tamat perjalanan']]){
+  const data={items:[{id:1,tripId:1,date:'2026-11-16',driverName:'Driver',plate:'CAR1',reason:'Short staffed',version:'v1',reportedStops:[{id:2,branchCode:'B2',name:'Untouched',driverReason:'Could not return'}],stops:[{id:1,branchCode:'B1',name:'Billed',issue:'bill',canArrange:false},{id:2,branchCode:'B2',name:'Untouched',routeNumber:1,canArrange:true}]}]}
+  let sent=null
+  globalThis.fetch=async(url,options={})=>{if(options.method==='POST'){assert.equal(url,'/api/dispatch/work-close/1');sent=JSON.parse(options.body);data.items=[];return reply({status:'approved'})}assert.equal(url,'/api/dispatch/work-close');return reply(data)}
+  const root=createRoot(document.getElementById('root'))
+  try{
+   await act(async()=>root.render(React.createElement(I18nProvider,{language},React.createElement(WorkCloseApprovals))))
+   assert.equal(document.querySelector('textarea'),null);assert.equal(document.querySelector('select'),null)
+   assert.match(document.body.textContent,/Short staffed/);assert.match(document.body.textContent,/Could not return/)
+   const approve=[...document.querySelectorAll('button')].find(b=>b.textContent===label)
+   assert.ok(approve);assert.equal(approve.disabled,false)
+   await act(async()=>approve.click())
+   assert.deepEqual(sent,{decision:'approved',version:'v1'})
+   assert.equal([...document.querySelectorAll('button')].some(b=>b.textContent===label),false)
+  }finally{await act(async()=>root.unmount())}
+ }
 })
 
 test('failed initial read stops loading; preview retry reads records without a submission form',async()=>{
@@ -50,7 +56,7 @@ test('failed initial read stops loading; preview retry reads records without a s
  const root=createRoot(document.getElementById('root'))
  try{
  await act(async()=>root.render(React.createElement(I18nProvider,{language:'zh'},React.createElement(PreviewGuard,null,React.createElement(WorkCloseRequest,{tripId:1})))));
- const panel=document.querySelector('details');await act(async()=>{panel.open=true;panel.dispatchEvent(new Event('toggle'))})
+ const panel=document.querySelector('details');await act(async()=>{const toggled=new Promise(resolve=>panel.addEventListener('toggle',resolve,{once:true}));panel.open=true;await toggled})
  assert.ok(document.querySelector('[role="alertdialog"]'));assert.doesNotMatch(document.body.textContent,/正在读取/)
  failed=false;await act(async()=>document.querySelector('details button').click())
  assert.equal(reads,2);assert.match(document.body.textContent,/Pending customer/);assert.equal(document.querySelector('form'),null);assert.equal(document.querySelector('[role="alertdialog"]'),null)
@@ -90,4 +96,17 @@ test('bill review requires explicit collection confirmation, submits reviewed ve
    await act(async()=>button.click());assert.deepEqual(sent,{version:'bill-v1',reason:'Checked bill with driver',confirmedCollected:true});assert.equal(refreshed,1)
   }finally{await act(async()=>root.unmount())}
  }
+})
+
+
+test('approved requests retain employee reasons in optional history without action controls',async()=>{
+ globalThis.fetch=async()=>reply({items:[],history:[{id:9,tripId:8,date:'2026-11-16',driverName:'Actual Driver',plate:'QAA',reason:'End work',reportedStops:[{id:3,branchCode:'B3',name:'Actual Branch',driverReason:'Could not return'}]}]})
+ const root=createRoot(document.getElementById('root'))
+ try{
+  await act(async()=>root.render(React.createElement(I18nProvider,{language:'zh'},React.createElement(WorkCloseApprovals))))
+  assert.match(document.body.textContent,/已批准记录/);assert.match(document.body.textContent,/Could not return/)
+  assert.match(document.body.textContent,/结束工作申请 \(0\)/)
+  assert.equal(document.querySelector('button'),null);assert.equal(document.querySelector('textarea'),null)
+  assert.equal(document.querySelector('details').open,false)
+ }finally{await act(async()=>root.unmount())}
 })

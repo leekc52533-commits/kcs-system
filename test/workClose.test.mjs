@@ -43,7 +43,7 @@ function twoCars(){
  return {...f,targetId}
 }
 
-import {getWorkClose,requestWorkClose,listWorkClose,reviewWorkClose} from '../server/workCloseService.mjs'
+import {getWorkClose,requestWorkClose,listWorkClose,listWorkCloseHistory,reviewWorkClose} from '../server/workCloseService.mjs'
 function setup(){const f=fixture();f.db.exec("INSERT INTO weekly_route_plans(name,source_name,created_by) VALUES('Current','Test','Supervisor');INSERT INTO weekly_route_definitions(plan_id,route_number,display_name) VALUES(1,1,'One'),(1,2,'Two');UPDATE dispatch_stops SET route_number=CASE WHEN branch_id=1 THEN 1 ELSE 2 END");return f}
 function submit(f){return requestWorkClose(f.tripId,{reason:'Two areas / staff shortage',version:getWorkClose(f.tripId,context,f.db).version},context,f.db)}
 function review(f,r,actions,ctx=manager){return reviewWorkClose(r.id,{decision:'approved',reason:'Arranged outstanding customers',version:listWorkClose(ctx,f.db).find(x=>x.id===r.id).version,actions},ctx,f.db)}
@@ -59,52 +59,61 @@ test('one request covers both routes, requires active assigned driver and is ide
  assert.equal(db.prepare('SELECT COUNT(*) n FROM trip_work_close_requests').get().n,1)
  }finally{db.close()}
 })
-test('approve once-only batch reschedules both routes and closes trip without collection times; retry safe',()=>{
+test('direct approval needs no reason or actions, preserves all stops and schedules, and is retry safe',()=>{
  const f=setup(),{db}=f;try{
- const before=db.prepare('SELECT * FROM branch_schedules').all(),r=submit(f),actions=moves(f)
- assert.throws(()=>reviewWorkClose(r.id,{decision:'approved',reason:'x',actions},context,db),{code:'PERMISSION_DENIED'})
- review(f,r,actions)
+ const before=db.prepare('SELECT * FROM dispatch_stops').all(),schedules=db.prepare('SELECT * FROM branch_schedules').all(),r=submit(f)
+ assert.throws(()=>reviewWorkClose(r.id,{decision:'approved'},context,db),{code:'PERMISSION_DENIED'})
+ const payload={decision:'approved',version:listWorkClose(manager,db)[0].version}
+ reviewWorkClose(r.id,payload,manager,db)
  assert.equal(db.prepare('SELECT execution_status FROM dispatch_trips WHERE id=?').get(f.tripId).execution_status,'completed')
- for(const id of f.stops){const s=db.prepare('SELECT * FROM dispatch_stops WHERE id=?').get(id);assert.equal(s.status,'cancelled');assert.equal(s.arrived_at,null);assert.equal(s.completed_at,null)}
- assert.equal(db.prepare("SELECT COUNT(*) n FROM driver_date_requests WHERE status='approved'").get().n,2)
- assert.deepEqual(db.prepare('SELECT id,days_of_week FROM branch_schedules').all().map(s=>({...s})),before.map(s=>({id:s.id,days_of_week:s.days_of_week})))
- assert.equal(reviewWorkClose(r.id,{decision:'approved',reason:'retry'},manager,db).idempotent,true)
- }finally{db.close()}
-})
-test('failure on second allocation rolls back first allocation and keeps request pending',()=>{
- const f=setup(),{db}=f;try{const r=submit(f),actions=moves(f);actions[1].routeNumber=99
- assert.throws(()=>review(f,r,actions));assert.equal(db.prepare("SELECT COUNT(*) n FROM dispatch_stops WHERE dispatch_trip_id=? AND status='cancelled'").get(f.tripId).n,0)
+ assert.deepEqual(db.prepare('SELECT * FROM dispatch_stops').all(),before)
+ assert.deepEqual(db.prepare('SELECT * FROM branch_schedules').all(),schedules)
  assert.equal(db.prepare('SELECT COUNT(*) n FROM driver_date_requests').get().n,0)
- assert.equal(db.prepare('SELECT status FROM trip_work_close_requests WHERE id=?').get(r.id).status,'pending')
+ const approved=db.prepare('SELECT * FROM trip_work_close_requests').get()
+ assert.equal(approved.review_reason,'');assert.equal(approved.actions_json,'[]')
+ assert.equal(reviewWorkClose(r.id,payload,manager,db).idempotent,true)
+ assert.deepEqual(db.prepare('SELECT * FROM trip_work_close_requests').get(),approved)
  }finally{db.close()}
 })
-test('bill or arrival becomes protected; stale snapshot cannot approve and bill/proof preserved',()=>{
- const f=setup(),{db}=f;try{const r=submit(f),old=listWorkClose(manager,db)[0],actions=moves(f)
- arrive(db,f.stops[0]);const bill=createPurchaseBill(f.stops[0],{weightMethod:'on_site',printChoice:'no_print',items:[{productId:f.productId,quantity:100}]},context,db)
- assert.throws(()=>reviewWorkClose(r.id,{decision:'approved',reason:'x',version:old.version,actions},manager,db),{code:'WORK_CLOSE_STALE'})
- assert.equal(listWorkClose(manager,db)[0].stops[0].issue,'proof')
- assert.throws(()=>review(f,r,actions),{code:'WORK_CLOSE_PROTECTED'})
- assert.equal(db.prepare('SELECT status FROM purchase_bills WHERE id=?').get(bill.id).status,'issued')
+test('stale approval changes neither trip nor request',()=>{
+ const f=setup(),{db}=f;try{const r=submit(f)
+ assert.throws(()=>reviewWorkClose(r.id,{decision:'approved',version:'old'},manager,db),{code:'WORK_CLOSE_STALE'})
+ assert.equal(db.prepare('SELECT execution_status FROM dispatch_trips WHERE id=?').get(f.tripId).execution_status,'in_progress')
+ assert.equal(db.prepare('SELECT status FROM trip_work_close_requests').get().status,'pending')
  }finally{db.close()}
 })
-test('a pending stop approval blocks approval; rejection leaves all stops intact',()=>{
- const f=setup(),{db}=f;try{const r=submit(f),before=db.prepare('SELECT * FROM dispatch_stops').all()
+test('approval allows billed and arrived stops without rewriting bills, stops or cash',()=>{
+ const f=setup(),{db}=f;try{const r=submit(f),old=listWorkClose(manager,db)[0]
+ arrive(db,f.stops[0]);createPurchaseBill(f.stops[0],{weightMethod:'on_site',printChoice:'no_print',items:[{productId:f.productId,quantity:100}]},context,db)
+ const stops=db.prepare('SELECT * FROM dispatch_stops').all(),bills=db.prepare('SELECT * FROM purchase_bills').all(),cash=db.prepare('SELECT * FROM cash_float_transactions').all()
+ assert.throws(()=>reviewWorkClose(r.id,{decision:'approved',version:old.version},manager,db),{code:'WORK_CLOSE_STALE'})
+ reviewWorkClose(r.id,{decision:'approved',version:listWorkClose(manager,db)[0].version},manager,db)
+ assert.deepEqual(db.prepare('SELECT * FROM dispatch_stops').all(),stops)
+ assert.deepEqual(db.prepare('SELECT * FROM purchase_bills').all(),bills)
+ assert.deepEqual(db.prepare('SELECT * FROM cash_float_transactions').all(),cash)
+ }finally{db.close()}
+})
+test('pending customer requests do not block work approval and remain pending',()=>{
+ const f=setup(),{db}=f;try{const r=submit(f)
  db.prepare('INSERT INTO driver_date_requests(dispatch_stop_id,employee_id,source_date,target_date,reason) VALUES(?,1,?,?,?)').run(f.stops[0],date,'2026-11-17','test')
- assert.equal(listWorkClose(manager,db)[0].stops[0].issue,'approval');assert.throws(()=>review(f,r,moves(f)),{code:'WORK_CLOSE_PROTECTED'})
- reviewWorkClose(r.id,{decision:'rejected',reason:'Please resolve'},manager,db)
- assert.deepEqual(db.prepare('SELECT * FROM dispatch_stops').all(),before);assert.equal(getWorkClose(f.tripId,context,db).request.status,'rejected')
+ const before=db.prepare('SELECT * FROM driver_date_requests').all()
+ reviewWorkClose(r.id,{decision:'approved',version:listWorkClose(manager,db)[0].version},manager,db)
+ assert.deepEqual(db.prepare('SELECT * FROM driver_date_requests').all(),before)
  }finally{db.close()}
 })
-test('supervisor can resolve a prior-day request by future rescheduling',()=>{
- const f=setup(),{db}=f;try{const r=submit(f),actions=moves(f).map(a=>({...a,targetDate:'2026-11-18'}));review(f,r,actions,{...manager,today:'2026-11-17'})
+test('supervisor approves prior-day unstarted work without creating a new schedule',()=>{
+ const f=setup(),{db}=f;try{const r=submit(f)
+ db.prepare("UPDATE dispatch_trips SET execution_status='not_started' WHERE id=?").run(f.tripId)
+ const ctx={...manager,today:'2026-11-17'}
+ reviewWorkClose(r.id,{decision:'approved',version:listWorkClose(ctx,db)[0].version},ctx,db)
  assert.equal(db.prepare('SELECT status FROM trip_work_close_requests').get().status,'approved')
+ assert.equal(db.prepare('SELECT count(*) n FROM driver_date_requests').get().n,0)
  }finally{db.close()}
 })
-test('transfer to another running vehicle preserves stop IDs and does not count them as collected',()=>{
- const f=twoCars(),{db}=f;try{const r=submit(f),stopId=getWorkClose(f.tripId,context,db).stops[0].id
- review(f,r,[{stopId,kind:'transfer',tripId:f.targetId}])
- const s=db.prepare('SELECT * FROM dispatch_stops WHERE id=?').get(stopId);assert.equal(s.dispatch_trip_id,f.targetId);assert.equal(s.status,'available');assert.equal(s.completed_at,null)
- assert.equal(db.prepare('SELECT execution_status FROM dispatch_trips WHERE id=?').get(f.tripId).execution_status,'completed')
+test('approval never transfers an unfinished customer to another running vehicle',()=>{
+ const f=twoCars(),{db}=f;try{const r=submit(f),before=db.prepare('SELECT * FROM dispatch_stops').all()
+ reviewWorkClose(r.id,{decision:'approved',version:listWorkClose(manager,db)[0].version},manager,db)
+ assert.deepEqual(db.prepare('SELECT * FROM dispatch_stops').all(),before)
  assert.equal(db.prepare('SELECT execution_status FROM dispatch_trips WHERE id=?').get(f.targetId).execution_status,'in_progress')
  }finally{db.close()}
 })
@@ -120,7 +129,7 @@ test('schema 77 is additive and repeat startup preserves pending work requests a
  }finally{db.close()}
 })
 
-test('overdue trip blocks approved departure until every outstanding stop has a reason; deferral stays actionable',()=>{
+test('reasons submitted before approval remain valid afterwards and collections are not fabricated',()=>{
  const f=setup(),{db}=f,today='2026-11-17',ctx={...context,today}
  try{
   db.prepare("UPDATE dispatch_stops SET override_note='driver_deferred',status='available' WHERE id=?").run(f.stops[1])
@@ -139,6 +148,7 @@ test('overdue trip blocks approved departure until every outstanding stop has a 
   const item=listWorkClose({...manager,today},db)[0];assert.equal(item.reportedStops[1].driverReason,'Could not return');assert.ok(item.stops.every(s=>s.canArrange))
   reviewWorkClose(item.id,{decision:'approved',reason:'Collect tomorrow',version:item.version,actions:item.stops.map(s=>({stopId:s.id,kind:'reschedule',targetDate:'2026-11-18',routeNumber:s.routeNumber}))},{...manager,today},db)
   assert.equal(listWorkClose(manager,db).length,0)
+  assert.deepEqual(driverClosures(ctx,db),[])
   assert.equal(db.prepare('SELECT completed_at FROM dispatch_stops WHERE id=?').get(f.stops[1]).completed_at,null)
  }finally{db.close()}
 })
@@ -152,22 +162,30 @@ test('driver can close prior trip with no unfinished stops without rewriting col
   assert.equal(db.prepare('SELECT completed_at FROM dispatch_stops WHERE id=?').get(f.stops[0]).completed_at,'2026-11-16T08:30:00Z')
  }finally{db.close()}
 })
-test('prior-day deferred stop can be handed to a running vehicle today without fabricating a collection',()=>{
+test('approved work still blocks next-day departure until every customer reason is supplied, without a second approval',()=>{
  const f=setup(),{db}=f,today='2026-11-17',ctx={...context,today}
  try{
+  db.prepare("UPDATE dispatch_stops SET override_note='driver_deferred' WHERE id=?").run(f.stops[1])
+  const r=submit(f)
+  reviewWorkClose(r.id,{decision:'approved',version:listWorkClose(manager,db)[0].version},manager,db)
+  const tripBefore=db.prepare('SELECT * FROM dispatch_trips WHERE id=?').get(f.tripId),requestBefore=db.prepare('SELECT * FROM trip_work_close_requests WHERE id=?').get(r.id)
   const day=db.prepare('SELECT id FROM dispatch_days WHERE dispatch_date=?').get(today).id
-  db.exec("INSERT INTO employees(employee_code,name,job_role,employment_status,is_active) VALUES('D2','Other','Driver','active',1);INSERT INTO vehicles(vehicle_code,registration_number,status,operational_status) VALUES('V2','ABC2','available','active')")
-  db.prepare("UPDATE dispatch_days SET status='in_progress' WHERE id=?").run(day)
-  const d=db.prepare("INSERT INTO dispatches(dispatch_date,vehicle_id,driver_id,status) VALUES(?,2,2,'in_progress')").run(today).lastInsertRowid
-  const target=Number(db.prepare("INSERT INTO dispatch_trips(dispatch_day_id,dispatch_id,trip_number,execution_status) VALUES(?,?,1,'in_progress')").run(day,d).lastInsertRowid)
-  db.prepare('INSERT INTO daily_route_assignments(dispatch_day_id,route_number,vehicle_id) VALUES(?,2,2)').run(day)
-  db.prepare('INSERT INTO dispatch_stops(dispatch_id,dispatch_trip_id,branch_id,stop_sequence,route_number) VALUES(?,?,2,1,2)').run(d,target)
-  db.prepare("UPDATE dispatch_stops SET status='available',override_note='driver_deferred' WHERE id=?").run(f.stops[0])
-  db.prepare("UPDATE dispatch_stops SET status='completed' WHERE id=?").run(f.stops[1])
-  submitPriorTrip(f.tripId,{reasons:[{stopId:f.stops[0],reason:'Could not return'}]},ctx,db)
-  const item=listWorkClose({...manager,today},db)[0]
-  reviewWorkClose(item.id,{decision:'approved',reason:'Other lorry will collect',version:item.version,actions:[{kind:'transfer',stopId:f.stops[0],tripId:target}]},{...manager,today},db)
-  assert.equal(db.prepare("SELECT count(*) n FROM dispatch_stops WHERE dispatch_trip_id=? AND branch_id=1 AND completed_at IS NULL").get(target).n,1)
+  db.prepare("UPDATE dispatch_days SET status='approved' WHERE id=?").run(day)
+  const d=db.prepare("INSERT INTO dispatches(dispatch_date,vehicle_id,driver_id,status) VALUES(?,1,1,'draft')").run(today).lastInsertRowid
+  const next=Number(db.prepare('INSERT INTO dispatch_trips(dispatch_day_id,dispatch_id,trip_number) VALUES(?,?,1)').run(day,d).lastInsertRowid)
+  db.prepare('INSERT INTO dispatch_stops(dispatch_id,dispatch_trip_id,branch_id,stop_sequence) VALUES(?,?,1,1)').run(d,next)
+  assert.throws(()=>startDriverTrip(next,ctx,db),{code:'PRIOR_TRIP_CLOSE_REQUIRED'})
+  const [old]=driverClosures(ctx,db);assert.equal(old.tripId,f.tripId)
+  const reasons=old.stops.map(s=>({stopId:s.id,reason:'Could not return'}))
+  assert.throws(()=>submitPriorTrip(f.tripId,{reasons:reasons.slice(1)},ctx,db),{code:'WORK_CLOSE_REASON'})
+  assert.equal(submitPriorTrip(f.tripId,{reasons},ctx,db).status,'approved')
+  assert.deepEqual(driverClosures(ctx,db),[])
+  assert.equal(startDriverTrip(next,ctx,db).status,'in_progress')
+  assert.deepEqual(db.prepare('SELECT * FROM dispatch_trips WHERE id=?').get(f.tripId),tripBefore)
+  const after=db.prepare('SELECT * FROM trip_work_close_requests WHERE id=?').get(r.id)
+  assert.equal(after.status,'approved');assert.equal(after.reviewed_at,requestBefore.reviewed_at);assert.equal(after.reviewed_by,requestBefore.reviewed_by)
+  assert.equal(db.prepare('SELECT count(*) n FROM trip_work_close_requests').get().n,1)
+  assert.equal(listWorkCloseHistory(manager,db)[0].reportedStops[1].driverReason,'Could not return')
  }finally{db.close()}
 })
 
@@ -279,5 +297,24 @@ test('cash confirmation requires existing proof, respects pending void, and neve
   confirmWorkCloseCollection(r.id,cash,{version:v.version,reason:'Checked cash proof',confirmedCollected:true},manager,db)
   assert.deepEqual(db.prepare('SELECT * FROM cash_float_transactions').all(),before)
   assert.equal(db.prepare('SELECT payment_status FROM dispatch_stops WHERE id=?').get(cash).payment_status,'verified_for_route')
+ }finally{db.close()}
+})
+
+test('approved completed trip leaves next-day gate after its final Credit collection, preserving the original approval',()=>{
+ const f=setup(),{db}=f,ctx={...context,today:'2026-11-17',now:new Date('2026-11-17T01:00:00Z')},[cash,credit]=f.stops
+ try{
+  db.prepare("UPDATE dispatch_stops SET status='completed' WHERE id=?").run(cash)
+  const first=submit(f)
+  reviewWorkClose(first.id,{decision:'rejected',reason:'Check again'},manager,db)
+  const r=submit(f)
+  reviewWorkClose(r.id,{decision:'approved',version:listWorkClose(manager,db)[0].version},manager,db)
+  const before=db.prepare('SELECT * FROM trip_work_close_requests WHERE id=?').get(r.id),t=db.prepare('SELECT * FROM dispatch_trips WHERE id=?').get(f.tripId)
+  assert.equal(driverClosures(ctx,db).length,1)
+  assert.deepEqual(driverClosures(ctx,db)[0].stops.map(s=>s.id),[credit])
+  completePriorCreditBill(credit,{confirmedCollected:true,weightMethod:'on_site',printChoice:'no_print',items:[{productId:f.productId,quantity:12}]},ctx,db)
+  assert.deepEqual(driverClosures(ctx,db),[])
+  assert.deepEqual(driverClosures({...ctx,today:'2026-11-18'},db),[])
+  assert.deepEqual(db.prepare('SELECT * FROM trip_work_close_requests WHERE id=?').get(r.id),before)
+  assert.deepEqual(db.prepare('SELECT * FROM dispatch_trips WHERE id=?').get(f.tripId),t)
  }finally{db.close()}
 })

@@ -9,8 +9,9 @@ const candidates=`SELECT t.id tripId,t.trip_number tripNumber,dd.dispatch_date d
  e.name driverName,v.registration_number plate,r.id requestId,r.submitted_stops_json snapshot
  FROM dispatch_trips t JOIN dispatch_days dd ON dd.id=t.dispatch_day_id JOIN dispatches d ON d.id=t.dispatch_id
  JOIN employees e ON e.id=d.driver_id LEFT JOIN vehicles v ON v.id=d.vehicle_id
- LEFT JOIN trip_work_close_requests r ON r.trip_id=t.id AND r.employee_id=d.driver_id AND r.status='pending'
+ LEFT JOIN trip_work_close_requests r ON r.id=(SELECT MAX(rc.id) FROM trip_work_close_requests rc WHERE rc.trip_id=t.id AND rc.employee_id=d.driver_id AND rc.status IN ('pending','approved'))
  WHERE dd.dispatch_date>=? AND dd.dispatch_date<? AND (t.execution_status='in_progress' OR
+ (t.execution_status='completed' AND r.status='approved' AND EXISTS(SELECT 1 FROM dispatch_stops s WHERE s.dispatch_trip_id=t.id AND s.status NOT IN ('completed','cancelled'))) OR
  (t.execution_status='not_started' AND EXISTS(SELECT 1 FROM dispatch_stops s WHERE s.dispatch_trip_id=t.id AND s.status NOT IN ('completed','cancelled')
  AND (dd.status IN ('approved','published') OR EXISTS(SELECT 1 FROM daily_route_approvals a WHERE a.dispatch_day_id=dd.id AND a.route_number=s.route_number)))))`
 export function outstandingClosures(db,date,employeeId=null){
@@ -44,14 +45,14 @@ export function submitPriorTrip(id,payload,ctx,db){
   const reasons=payload?.reasons
   if(!Array.isArray(reasons)||reasons.length!==trip.stops.length||!trip.stops.every(s=>reasons.some(r=>r?.stopId===s.id&&typeof r.reason==='string'&&r.reason.trim()&&r.reason.trim().length<=500)))fail('WORK_CLOSE_REASON',400)
   const rows=trip.stops.map(s=>({...s,driverReason:reasons.find(r=>r.stopId===s.id).reason.trim()}))
-  const pending=db.prepare("SELECT id FROM trip_work_close_requests WHERE trip_id=? AND employee_id=? AND status='pending'").get(id,ctx.employeeId)
+  const existing=db.prepare("SELECT id,status FROM trip_work_close_requests WHERE trip_id=? AND employee_id=? AND status IN ('pending','approved') ORDER BY id DESC LIMIT 1").get(id,ctx.employeeId)
   if(!rows.length){
    finishPriorTrip(db,id,ctx)
-   if(pending)db.prepare("UPDATE trip_work_close_requests SET status='approved',review_reason='No outstanding stops',reviewed_at=CURRENT_TIMESTAMP WHERE id=?").run(pending.id)
-  }else if(pending)db.prepare('UPDATE trip_work_close_requests SET submitted_stops_json=? WHERE id=?').run(JSON.stringify(rows),pending.id)
+   if(existing?.status==='pending')db.prepare("UPDATE trip_work_close_requests SET status='approved',review_reason='No outstanding stops',reviewed_at=CURRENT_TIMESTAMP WHERE id=?").run(existing.id)
+  }else if(existing)db.prepare('UPDATE trip_work_close_requests SET submitted_stops_json=? WHERE id=?').run(JSON.stringify(rows),existing.id)
   else db.prepare("INSERT INTO trip_work_close_requests(trip_id,employee_id,service_date,reason,submitted_stops_json) VALUES(?,?,?,'',?)").run(id,ctx.employeeId,trip.date,JSON.stringify(rows))
   db.prepare(`INSERT INTO dispatch_change_logs(dispatch_day_id,actor,change_type,entity_type,entity_id,after_json,requires_reapproval)
    SELECT dispatch_day_id,?,?,'dispatch_trip',?,?,0 FROM dispatch_trips WHERE id=?`).run(String(ctx.employeeId),rows.length?'prior_trip_reasons_submitted':'prior_trip_closed',String(id),JSON.stringify(rows),id)
-  return {status:rows.length?'pending':'completed'}
+  return {status:rows.length?(existing?.status||'pending'):'completed'}
  })
 }
