@@ -1,3 +1,4 @@
+import {cargoPolicy} from './cargoControl.mjs'
 import {linkCargoUnload} from './cargoBatchService.mjs'
 import {captureUnloadingRoute,unloadingCode} from './routeUnloadingService.mjs'
 import crypto from 'node:crypto'
@@ -82,7 +83,7 @@ export function confirmUnloadingWeight(recordId,payload={},context={},database=d
    }
    // Records from old clients remain confirmable only before this vehicle adopts batches.
    const hasBatch=database.prepare('SELECT 1 FROM cargo_batches WHERE vehicle_id=? LIMIT 1').get(row.vehicle_id)
-   if(hasBatch&&!payload.batchId)throw fail('Select a cargo batch.','CARGO_STATE',409)
+   if((hasBatch||cargoPolicy(database))&&!payload.batchId)throw fail('Select a cargo batch.','CARGO_STATE',409)
    const cargo=payload.batchId?linkCargoUnload(database,context,row,payload):null
    database.prepare("UPDATE unloading_weight_records SET confirmed_weight_kg=?,status='confirmed',confirmed_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").run(Number(weight.toFixed(2)),nowKuching(),row.id)
    database.exec('COMMIT');return{id:row.id,confirmed:true,confirmedWeightKg:Number(weight.toFixed(2)),idempotent:false,cargo}

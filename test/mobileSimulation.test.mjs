@@ -58,3 +58,14 @@ test('customer commitment training requires scope, previews promised day and blo
  assert.ok(m.view().trips[0].stops[0].arrivedAt)
  assert.deepEqual(setup().view().promisedDates,[])
 })
+
+test('cargo ticket reviews remain in memory and need explicit simulated approval',async()=>{
+ const m=setup();await check(m);m.approve();await post(m,'/api/mobile/trips/1/start');await post(m,'/api/mobile/cargo-batches/start')
+ const b=(await m.request('/api/mobile/cargo-batches')).items[0]
+ const q=await post(m,'/api/mobile/cargo-control/tickets',{recordId:1,batchId:b.id,weightKg:100,ticketNumber:'TEST-TN1',deliveryDate:'2026-10-05',unloadMode:'full',reason:'TEST OLD LOAD'})
+ assert.equal((await m.request('/api/mobile/unloading-weights/context')).recent.length,0)
+ assert.equal((await m.request('/api/mobile/cargo-control')).tickets[0].status,'pending')
+ m.review(q.id,'approved');assert.equal((await m.request('/api/mobile/unloading-weights/context')).recent[0].confirmedWeightKg,100)
+ assert.equal((await m.request('/api/mobile/cargo-control')).tickets[0].status,'approved');assert.equal((await setup().request('/api/mobile/cargo-control')).tickets.length,0)
+ await assert.rejects(()=>post(m,'/api/cargo-control/tickets/1',{decision:'approved'}))
+})

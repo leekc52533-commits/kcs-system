@@ -1,3 +1,4 @@
+import {cargoDaysOutstanding,cargoControlContext,requestCargoTicketReview,reviewCargoTicket,submitCargoDay,reviewCargoDay,decideCargoInventory,cargoRecordForReview} from './cargoControl.mjs'
 import {getWorkCloseCollection,confirmWorkCloseCollection} from './workCloseCollection.mjs'
 import {isFullAdministrator} from './fullAdministratorAccess.mjs'
 import {assertOwnerEmploymentChange} from './protectedOwnerEmployment.mjs'
@@ -199,6 +200,7 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'GET' && url.pathname === '/api/system/network') return sendJson(response,200,{host,apiPort:port,lanUrls:networkUrls(),httpsRequiredForGps:true})
     if(request.method==='POST'&&/^\/api\/mobile\/trips\/\d+\/previous-close$/.test(url.pathname))return sendJson(response,200,submitPriorTrip(Number(url.pathname.split('/')[4]),(await readJson(request)).payload,session,db))
     if(request.method==='GET'&&['/api/mobile/today','/api/driver/today'].includes(url.pathname)){
+      if(cargoDaysOutstanding(db,session.employeeId,kuchingDate()).length)return sendJson(response,200,{routeAvailable:false,trips:[],reason:'CARGO_DAY_REQUIRED'})
       const previousTrips=driverClosures(session,db)
       if(previousTrips.length)return sendJson(response,200,{routeAvailable:false,trips:[],reason:'PRIOR_TRIP_CLOSE_REQUIRED',previousTrips})
     }
@@ -235,6 +237,16 @@ const server = http.createServer(async (request, response) => {
       const id=Number(url.pathname.split('/').at(-1))
       if(request.method==='GET')return sendJson(response,200,attendanceSetup(db,session,id))
       if(request.method==='PATCH')return sendJson(response,200,saveAttendanceSetup(db,session,id,(await readJson(request)).payload))
+    }
+    if(request.method==='GET'&&url.pathname==='/api/mobile/cargo-control')return sendJson(response,200,cargoControlContext(db,session))
+    if(request.method==='POST'&&url.pathname==='/api/mobile/cargo-control/tickets')return sendJson(response,201,requestCargoTicketReview(db,session,(await readJson(request)).payload))
+    if(request.method==='POST'&&url.pathname==='/api/mobile/cargo-control/days')return sendJson(response,201,submitCargoDay(db,session,(await readJson(request)).payload))
+    if(request.method==='GET'&&url.pathname==='/api/cargo-control')return sendJson(response,200,cargoControlContext(db,session,{management:true}))
+    if(request.method==='GET'&&/^\/api\/cargo-control\/records\/\d+$/.test(url.pathname))return sendJson(response,200,cargoRecordForReview(db,session,Number(url.pathname.split('/').at(-1))))
+    if(request.method==='POST'&&url.pathname==='/api/cargo-control/tickets')return sendJson(response,201,requestCargoTicketReview(db,session,(await readJson(request)).payload))
+    if(request.method==='POST'&&/^\/api\/cargo-control\/(tickets|days|inventory)\/\d+$/.test(url.pathname)){
+      const p=(await readJson(request)).payload,id=Number(url.pathname.split('/').at(-1)),kind=url.pathname.split('/')[3]
+      return sendJson(response,200,kind==='tickets'?reviewCargoTicket(db,session,id,p):kind==='days'?reviewCargoDay(db,session,id,p):decideCargoInventory(db,session,id,p))
     }
     if(url.pathname==='/api/mobile/cargo-batches'&&request.method==='GET')return sendJson(response,200,cargoContext(db,session))
     if(url.pathname==='/api/mobile/cargo-batches/lookup'&&request.method==='GET')return sendJson(response,200,lookupCargoBatch(db,session,url.searchParams.get('code')))
@@ -360,7 +372,7 @@ const server = http.createServer(async (request, response) => {
       if(!canViewPurchaseBills(session))return sendJson(response,403,{error:'Unloading archive access is restricted to office staff.'})
       const query=Object.fromEntries(url.searchParams)
       if(url.pathname.endsWith('.xlsx')){const buffer=await unloadingArchiveWorkbook(query);response.writeHead(200,{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="KCS_Unloading_Records.xlsx"','Cache-Control':'private, no-store'});return response.end(buffer)}
-      return sendJson(response,200,{...listUnloadingArchive(query),canCorrect:canCorrectUnloading(db,session)})
+      return sendJson(response,200,{...listUnloadingArchive(query),canCorrect:canCorrectUnloading(db,session),canManageCargo:['supervisor','operations_admin','owner_admin'].includes(session.role)})
     }
     if (request.method === 'GET' && url.pathname === '/api/unloading-weights') {if(!canViewPurchaseBills(session))return sendJson(response,403,{error:'Weight record access is restricted to office staff.'});return sendJson(response,200,listUnloadingWeights(Object.fromEntries(url.searchParams)))}
     if (request.method === 'GET' && /^\/api\/unloading-weights\/\d+\/photo$/.test(url.pathname)) {if(!canViewPurchaseBills(session))return sendJson(response,403,{error:'Weight record access is restricted to office staff.'});const proof=unloadingWeightPhoto(Number(url.pathname.split('/')[3]));if(!proof)return sendJson(response,404,{error:'Weight ticket not found'});const file=path.resolve(uploadsDir,proof.storageKey),root=path.resolve(uploadsDir)+path.sep;if(!file.startsWith(root)||!fs.existsSync(file))return sendJson(response,404,{error:'Weight ticket not found'});response.writeHead(200,{'Content-Type':proof.contentType,'Content-Disposition':'inline','X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'});return fs.createReadStream(file).pipe(response)}

@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS cargo_batches(
  status TEXT NOT NULL CHECK(status IN ('prepared','active','closed')),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  created_by_employee_id INTEGER NOT NULL REFERENCES employees(id),started_at TEXT,collection_date TEXT,
  start_trip_id INTEGER REFERENCES dispatch_trips(id),driver_employee_id INTEGER REFERENCES employees(id),driver_name_snapshot TEXT,
- eligible_crew_json TEXT NOT NULL DEFAULT '[]',closed_at TEXT
+ eligible_crew_json TEXT NOT NULL DEFAULT '[]',closed_at TEXT,operational_archived INTEGER NOT NULL DEFAULT 0 CHECK(operational_archived IN (0,1))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS cargo_current_vehicle ON cargo_batches(vehicle_id) WHERE status IN ('prepared','active');
 CREATE TABLE IF NOT EXISTS cargo_batch_members(

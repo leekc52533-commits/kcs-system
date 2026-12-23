@@ -1,3 +1,5 @@
+import {cargoPolicy} from './cargoControl.mjs'
+import {startCargoBatch} from './cargoBatchService.mjs'
 import {driverClosures} from './previousTripClose.mjs'
 import {allocateDocumentNumber} from './documentNumbers.mjs'
 import {canReadCompanyDocuments} from './documentReadAccess.mjs'
@@ -88,6 +90,7 @@ export function createPurchaseBill(stopId,payload={},context={},database=default
   return withImmediateTransaction(database,()=>{
     const stop=context.replacesBillId?replacementStop(database,context.replacesBillId,context):stopForDriver(database,stopId,context,true),existing=bill(database,stopId)
     if(existing)return{...existing,idempotent:true}
+    if(cargoPolicy(database)&&!context.replacesBillId)startCargoBatch(database,context,stop.tripId)
     if(isAdHocCollection(database,stop.id))assertNoPendingTripApproval(database,stop.tripId)
     if(!context.replacesBillId&&database.prepare("SELECT id FROM purchase_bills WHERE dispatch_stop_id=? AND status='voided'").get(stop.id))throw fail('Use the void page to reissue.','VOID_USE_REISSUE')
     const weightMethod=String(payload.weightMethod||'').trim(),printChoice=String(payload.printChoice||'').trim()

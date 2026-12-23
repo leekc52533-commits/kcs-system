@@ -1,3 +1,4 @@
+import {assertCargoDayReady} from './cargoControl.mjs'
 import {attachWorkCloseReasons} from './workCloseReasons.mjs'
 import {createHash} from 'node:crypto'
 import {db as defaultDb} from './database.mjs'
@@ -36,6 +37,7 @@ export function getWorkClose(id,ctx={},db=defaultDb){
 export function requestWorkClose(id,payload={},ctx={},db=defaultDb){return withImmediateTransaction(db,()=>{
  const t=trip(db,id);owner(db,t,ctx)
  if(t.execution_status!=='in_progress')fail('WORK_CLOSE_STATE')
+ assertCargoDayReady(db,ctx,t.dispatch_date)
  const old=db.prepare("SELECT id,status FROM trip_work_close_requests WHERE trip_id=? AND status='pending'").get(t.id);if(old)return old
  const data=view(db,t);if(payload.version!==data.version)fail('WORK_CLOSE_STALE')
  const rows=attachWorkCloseReasons(data.stops,payload.reasons)
@@ -57,6 +59,7 @@ export function reviewWorkClose(id,payload={},ctx={},db=defaultDb){manager(ctx);
   if(decision==='rejected'&&JSON.parse(r.submitted_stops_json).some(s=>s.driverReason))fail('WORK_CLOSE_ACTIONS')
   if(!t||t.driver_id!==r.employee_id||t.dispatch_date!==r.service_date||t.dispatch_date>today(ctx))fail('WORK_CLOSE_STALE')
   if(decision==='approved'){
+   assertCargoDayReady(db,{...ctx,employeeId:r.employee_id},r.service_date)
    if(!['in_progress','completed',...(prior?['not_started']:[])].includes(t.execution_status))fail('WORK_CLOSE_STALE')
    const data=view(db,t,prior);if(payload.version!==data.version)fail('WORK_CLOSE_STALE')
    // Approval closes work only. Every stop, bill, proof and outstanding request is retained.

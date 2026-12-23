@@ -30,5 +30,7 @@ export function cargoAttributionSql(db){
  return{join,batchId:ids.length>1?`COALESCE(${ids.join(',')})`:ids[0]}
 }
 export function isAttributionOnlyBatch(db,id){
+ // A real collection batch can receive a corrected ticket without becoming correction-only.
+ if(db.prepare('SELECT * FROM cargo_batches WHERE id=?').get(id)?.start_trip_id!=null)return false
  return ['cargo_unload_corrections','cargo_unload_correction_revisions'].some(table=>hasTable(db,table)&&Boolean(db.prepare(`SELECT 1 FROM ${table} WHERE batch_id=? LIMIT 1`).get(id)))
 }
