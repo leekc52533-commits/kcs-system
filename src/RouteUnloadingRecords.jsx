@@ -1,3 +1,4 @@
+import ProofViewer from './ProofViewer.jsx'
 import CenteredNotice from './CenteredNotice.jsx'
 import {formatWeight} from '../shared/measurePrecision.js'
 import {useUi} from './i18n.jsx'
@@ -29,7 +30,7 @@ export default function RouteUnloadingRecords({date,routeNumber,revision}){
           {item.locationName&&<span><span data-i18n-raw>{item.locationName}</span></span>}
           {item.routes.length>1&&<small>{ui("这车货关联 ROUTE")}{item.routes.join(' / ')}{ui("，同一卸货编号只计算一次。")}</small>}
           {item.legacyAssociation&&<small>{ui("历史记录：路线根据现有趟次关联，人员按原始记录显示。")}</small>}
-          <a href={item.photoUrl} target="_blank" rel="noreferrer">{ui("查看卸货照片")}</a>
+          <ProofViewer url={item.photoUrl}>{ui("查看卸货照片")}</ProofViewer>
         </article>)}
         {data.handovers.length>0&&<><h4>{ui("当天交接记录")}</h4><p>{ui("交接前后人员供核对；卸货重量尚未分配为个人薪酬。")}</p>{data.handovers.map(log=><article key={log.id}><span>{log.occurredAt} UTC</span><span>{log.fromVehicle} → {log.toVehicle}</span><span>{log.fromDrivers.join(', ')} → {log.toDriver}</span><span>{log.actor}：{log.reason}</span></article>)}</>}
       </>}

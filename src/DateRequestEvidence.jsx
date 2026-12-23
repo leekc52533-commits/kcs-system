@@ -1,3 +1,4 @@
+import ProofViewer from './ProofViewer.jsx'
 import {formatDateDisplay} from './dateDisplay.js'
 import DateInput from './DateInput.jsx'
 import CenteredNotice from './CenteredNotice.jsx'
@@ -43,6 +44,6 @@ export function DateEvidenceReview({item}){
  {e.bill&&<p>{w.record}: <span data-i18n-raw>{e.bill.number}</span> · {formatDateDisplay(w.recordDate)}: {formatDateDisplay(e.bill.issuedAt)}</p>}
  {e.position&&<p>{w.position}: <span data-i18n-raw>{e.capturedAt} · {e.position.latitude}, {e.position.longitude} ±{e.position.accuracyM}m</span></p>}
  {e.operations&&<p>{w.summary}: {w.driver} {e.operations.driverName||e.operations.driver_id||'—'} · {w.crew} {e.operations.crewName||e.operations.assistant_id||'—'} · {w.vehicle} {e.operations.plate||e.operations.vehicle_id}<br/>{w.completed}: {e.operations.completedStops}/{e.operations.totalStops} · {w.time}: {e.operations.started_at||'—'}</p>}
- {e.photoUrl&&<a href={e.photoUrl} target="_blank" rel="noreferrer">{w.view}<img src={e.photoUrl} alt={w.title} style={{display:'block',maxWidth:'100%',maxHeight:320}}/></a>}
+ {e.photoUrl&&<ProofViewer url={e.photoUrl} label={w.view}>{w.view}<img src={e.photoUrl} alt={w.title} style={{display:'block',maxWidth:'100%',maxHeight:320}}/></ProofViewer>}
  </>}</section>
 }

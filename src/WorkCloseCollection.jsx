@@ -1,3 +1,4 @@
+import ProofViewer from './ProofViewer.jsx'
 import {useState} from 'react'
 import {apiRequest} from './apiClient.js'
 import {useI18n} from './i18n.jsx'
@@ -26,7 +27,7 @@ export default function WorkCloseCollection({requestId,stop,onSaved}){
    <p>{w[12]}: <span data-i18n-raw>{b.driverName} · {b.plate}</span> · {w[13]}: {b.paymentMethod}</p>
    <div style={{overflowX:'auto'}}><table><thead><tr>{w.slice(14,18).map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{b.items.map((i,n)=><tr key={n}><td data-i18n-raw>{i.name}</td><td>{Number(i.quantity).toFixed(2)} {i.unit}</td><td>{Number(i.price).toFixed(3)}</td><td>RM {(i.totalCents/100).toFixed(2)}</td></tr>)}</tbody></table></div>
    <p>{w[17]}: RM {(b.totalCents/100).toFixed(2)}</p>
-   {b.proofs.map(p=><p key={p.id}><a href={`/api/purchase-bills/proofs/${p.id}`} target="_blank" rel="noreferrer">{w[20]}</a></p>)}
+   {b.proofs.map(p=><p key={p.id}><ProofViewer url={`/api/purchase-bills/proofs/${p.id}`}>{w[20]}</ProofViewer></p>)}
   </article>)}
   {data.blocker?<p role="alert">{w[{approval:5,proof:6,bill:7,state:8}[data.blocker]]}</p>:<>
    <p>{w[21]}</p><label>{w[3]}<textarea maxLength={500} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>

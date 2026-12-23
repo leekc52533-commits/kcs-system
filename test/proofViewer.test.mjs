@@ -1,6 +1,6 @@
 import test,{after} from 'node:test'
 import assert from 'node:assert/strict'
-import React,{act,useState} from 'react'
+import React,{act} from 'react'
 import {createServer} from 'vite'
 import {JSDOM} from 'jsdom'
 const dom=new JSDOM('<html><body><div id="root"></div></body></html>',{url:'https://localhost/'})
@@ -13,6 +13,9 @@ const{default:Page}=await vite.ssrLoadModule('/src/ProofViewer.jsx'),{I18nProvid
 const{default:Expenses}=await vite.ssrLoadModule('/src/ExpenseRecordsPage.jsx')
 const{default:Sales,SalesForm}=await vite.ssrLoadModule('/src/SalesPage.jsx')
 const{default:VehicleExpenses}=await vite.ssrLoadModule('/src/VehicleExpenses.jsx')
+const{default:AttachmentDownload}=await vite.ssrLoadModule('/src/AttachmentDownload.jsx')
+const{attachmentFilename}=await vite.ssrLoadModule('/src/protectedAttachments.js')
+const attachmentApi=await vite.ssrLoadModule('/src/apiClient.js')
 const click=async n=>act(async()=>n.dispatchEvent(new MouseEvent('click',{bubbles:true})))
 
 window.HTMLDialogElement.prototype.showModal=function(){this.open=true}
@@ -89,5 +92,76 @@ test('saved sales photo enlargement stays in-page without submitting or discardi
   await click(document.querySelector('dialog button'))
   assert.equal(document.querySelector('.sales-fields > label:last-child input').value,'Preserved draft')
   assert.deepEqual(saved,[])
+ }finally{await act(async()=>root.unmount())}
+})
+
+test('PDF preview stays in the dialog with a Unicode filename download fallback in all languages',async()=>{
+ for(const language of ['en','ms','zh']){
+  const root=createRoot(document.getElementById('root'));revoked=[]
+  globalThis.fetch=async()=>({ok:true,headers:new Headers({'Content-Disposition':"inline; filename=\"certificate.pdf\"; filename*=UTF-8''%E8%BD%A6%E8%BE%86%E8%AF%81%E4%BB%B6.pdf"}),blob:async()=>new Blob(['%PDF-1.7'],{type:'application/pdf'})})
+  try{
+   await act(async()=>root.render(React.createElement(I18nProvider,{language},React.createElement(Page,{url:'/api/vehicle-documents/1/preview',allowPdf:true},'Certificate'))))
+   await click(document.querySelector('.proof-view-link'))
+   assert.equal(document.querySelector('dialog object').getAttribute('type'),'application/pdf')
+   assert.equal(document.querySelector('dialog object').getAttribute('data'),'blob:proof')
+   assert.equal(document.querySelector('dialog a').download,'车辆证件.pdf')
+   assert.equal(document.querySelector('dialog a').textContent,{en:'Download PDF',ms:'Muat turun PDF',zh:'下载 PDF'}[language])
+   await click(document.querySelector('dialog header button'));assert.deepEqual(revoked,['blob:proof'])
+  }finally{await act(async()=>root.unmount())}
+ }
+})
+
+test('photo viewing retains employee-preview scoping and rejects remote, redirected HTML and unsupported files',async()=>{
+ const root=createRoot(document.getElementById('root')),calls=[]
+ try{
+  attachmentApi.setPreviewEmployee(42)
+  globalThis.fetch=async(url,options)=>{calls.push({url,options});return{ok:true,blob:async()=>new Blob(['image'],{type:'image/png'})}}
+  await act(async()=>root.render(React.createElement(I18nProvider,{language:'en'},React.createElement(Page,{url:'/api/no-goods-notices/1/photo'},'Proof'))))
+  await click(document.querySelector('.proof-view-link'))
+  assert.equal(calls[0].url,'/api/acting-collector/preview/42/read?path=%2Fapi%2Fno-goods-notices%2F1%2Fphoto')
+  assert.equal(calls[0].options.redirect,'error')
+  await click(document.querySelector('dialog header button'));attachmentApi.setPreviewEmployee(null)
+  for(const [url,type,allowPdf]of [['https://example.com/photo','image/png',false],['/api/proof','text/html',true],['/api/proof','image/svg+xml',true],['/api/proof','application/pdf',false]]){
+   const before=calls.length
+   globalThis.fetch=async(url,options)=>{calls.push({url,options});return{ok:true,blob:async()=>new Blob(['wrong file'],{type})}}
+   await act(async()=>root.render(React.createElement(I18nProvider,{language:'en'},React.createElement(Page,{url,allowPdf},'Proof'))))
+   await click(document.querySelector('.proof-view-link'))
+   assert.equal(document.querySelector('dialog img,dialog object'),null)
+   assert.ok(document.querySelector('[role="alertdialog"]'))
+   if(url.startsWith('https://example.com'))assert.equal(calls.length,before)
+   await click(document.querySelector('dialog header button'))
+  }
+ }finally{attachmentApi.setPreviewEmployee(null);await act(async()=>root.unmount())}
+})
+
+test('attachment download waits for an audit reason, uses the same session and never downloads an error response',async()=>{
+ const root=createRoot(document.getElementById('root')),calls=[],downloads=[],oldClick=window.HTMLAnchorElement.prototype.click
+ window.HTMLAnchorElement.prototype.click=function(){downloads.push({url:this.href,name:this.download})}
+ let reason=null,status=200
+ globalThis.fetch=async(url,options)=>{calls.push({url,options});return status===200?{ok:true,headers:new Headers({'Content-Disposition':'attachment; filename="identity.png"'}),blob:async()=>new Blob(['proof'],{type:'image/png'})}:{ok:false,status,json:async()=>({errorCode:status===401?'AUTH_REQUIRED':'PERMISSION_DENIED'})}}
+ try{
+  const beforeDownload=url=>reason?`${url}?reason=${encodeURIComponent(reason)}`:null
+  await act(async()=>root.render(React.createElement(I18nProvider,{language:'en'},React.createElement(AttachmentDownload,{url:'/api/employee-documents/1',beforeDownload},'Download'))))
+  await click(document.querySelector('.proof-view-link'));assert.equal(calls.length,0);assert.equal(downloads.length,0)
+  reason='Document review'
+  await click(document.querySelector('.proof-view-link'))
+  assert.equal(calls[0].url,'/api/employee-documents/1?reason=Document%20review')
+  assert.equal(calls[0].options.credentials,'same-origin');assert.equal(calls[0].options.cache,'no-store')
+  assert.deepEqual(downloads,[{url:'blob:proof',name:'identity.png'}])
+  for(status of [401,403]){await click(document.querySelector('.proof-view-link'));assert.equal(downloads.length,1);assert.ok(document.querySelector('[role="alertdialog"]'))}
+  assert.equal(window.location.href,'https://localhost/')
+  assert.equal(attachmentFilename('attachment; filename="../../unsafe.pdf"'),'_.._unsafe.pdf')
+ }finally{window.HTMLAnchorElement.prototype.click=oldClick;await act(async()=>root.unmount())}
+})
+
+test('closing a pending attachment aborts it without showing or retaining the file',async()=>{
+ const root=createRoot(document.getElementById('root'));let finish,signal
+ globalThis.fetch=async(_url,options)=>{signal=options.signal;return new Promise(resolve=>{finish=resolve})}
+ try{
+  await act(async()=>root.render(React.createElement(I18nProvider,{language:'en'},React.createElement(Page,{url:'/api/vehicle-documents/1/preview',allowPdf:true},'Certificate'))))
+  await click(document.querySelector('.proof-view-link'));assert.equal(signal.aborted,false)
+  await click(document.querySelector('dialog header button'));assert.equal(signal.aborted,true)
+  await act(async()=>finish({ok:true,blob:async()=>new Blob(['%PDF-1.7'],{type:'application/pdf'})}))
+  assert.equal(document.querySelector('dialog'),null)
  }finally{await act(async()=>root.unmount())}
 })
