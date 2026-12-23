@@ -5,9 +5,9 @@ import {useI18n} from './i18n.jsx'
 import {apiErrorMessage,previewReadPath,isMobileSimulation} from './apiClient.js'
 import './ProofViewer.css'
 
-export default function ProofViewer({url,children}){
+export default function ProofViewer({url,children,label=children}){
  const [open,setOpen]=useState(false)
- return <><button type="button" className="proof-view-link" data-preview-safe onClick={e=>{e.stopPropagation();setOpen(true)}}>{children}</button>{open&&createPortal(<ProofDialog url={url} label={children} close={()=>setOpen(false)}/>,document.body)}</>
+ return <><button type="button" className="proof-view-link" data-preview-safe onClick={e=>{e.stopPropagation();setOpen(true)}}>{children}</button>{open&&createPortal(<ProofDialog url={url} label={label} close={()=>setOpen(false)}/>,document.body)}</>
 }
 function ProofDialog({url,label,close}){
  const {t}=useI18n(),ref=useRef(null),[src,setSrc]=useState(''),[error,setError]=useState('')

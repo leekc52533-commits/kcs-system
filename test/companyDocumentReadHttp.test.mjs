@@ -23,19 +23,35 @@ test('company document archives admit office and all management roles but reject
   const call=(path,id=80001,method='GET')=>fetch(`http://127.0.0.1:${port}${path}`,{method,headers:{Cookie:'kcs_session=preview-token-'+id,'Content-Type':'application/json'},...(method==='GET'?{}:{body:'{}'})});
   mkdirSync(join(dir,'uploads'),{recursive:true});writeFileSync(join(dir,'uploads','test-proof.png'),Buffer.from([137,80,78,71,13,10,26,10]));
   const proofTransaction=db.prepare("INSERT INTO cash_float_transactions(employee_id,transaction_type,amount_cents,service_date,proof_storage_key,proof_content_type,created_by_name_snapshot,created_at) VALUES(80002,'top_up',100,'2026-09-14','test-proof.png','image/png','Test','2026-09-14T10:00:00+08:00')").run().lastInsertRowid;
+  writeFileSync(join(dir,'uploads','expense-proof.png'),Buffer.from([137,80,78,71,13,10,26,10]));
+  const expense=db.prepare("INSERT INTO cash_float_transactions(employee_id,transaction_type,amount_cents,service_date,proof_storage_key,proof_content_type,created_by_name_snapshot,created_at) VALUES(80002,'expense',-100,'2026-12-23','expense-proof.png','image/png','Other employee','2026-12-23T10:00:00+08:00')").run().lastInsertRowid;
+  const buyer=db.prepare("INSERT INTO buyers(buyer_code,buyer_name) VALUES('PROOF-TEST','Test Factory')").run().lastInsertRowid;
+  const vehicle=db.prepare("INSERT INTO vehicles(vehicle_code,registration_number,status) VALUES('PROOF-TEST','TEST-PLATE','available')").run().lastInsertRowid;
+  const sale=db.prepare("INSERT INTO sales_settlements(buyer_id,buyer_name,vehicle_id,vehicle_plate,bill_number,bill_key,settlement_date,lines_json,total_cents,storage_key,content_type,created_by) VALUES(?,'Test Factory',?,'TEST-PLATE','TEST-SALE','test-sale','2026-12-23',?,100,'test-proof.png','image/png','Other employee')").run(buyer,vehicle,JSON.stringify([{deliveryDate:'2026-12-23',slipNumber:'TEST-TN',description:'OCC',weightKg:'1.00',unitPrice:'1.000',amount:'1.00'}])).lastInsertRowid;
+  const attachmentPaths=[`/api/expenses/employee-${expense}/receipt`,`/api/sales/${sale}/photo`];
   for(const id of [80001,80004,80005,80006]){
    const proof=await call('/api/cash-floats/proofs/'+proofTransaction,id);assert.equal(proof.status,200);assert.equal(proof.headers.get('content-type'),'image/png');assert.equal((await proof.arrayBuffer()).byteLength,8);
+   for(const path of attachmentPaths){
+    const response=await call(path,id);assert.equal(response.status,200,path+' role '+id);
+    assert.equal(response.headers.get('content-type'),'image/png');assert.equal((await response.arrayBuffer()).byteLength,8);
+   }
 
    for(const path of ['/api/unloading-archive','/api/unloading-archive/export.xlsx?from=2026-09-01&to=2026-09-14','/api/purchase-bills','/api/expenses','/api/bill-voids','/api/sales?from=2026-01-01&to=2026-12-31']){
     const response=await call(path,id);assert.equal(response.status,200,path+' role '+id+' '+await response.text());
    }
   }
   for(const id of [80002,80003]){
+   for(const path of attachmentPaths)assert.equal((await call(path,id)).status,403,path);
    assert.equal((await call('/api/mobile/my-bills?scope=all&employeeId=80001',id)).status,200);
    assert.equal((await call('/api/mobile/my-bills',id,'POST')).status,405);
    assert.equal((await call('/api/mobile/my-bills/999999/proof',id)).status,404);
    assert.equal((await call('/api/cash-floats/proofs/'+proofTransaction,id)).status,403);
    for(const path of ['/api/unloading-archive','/api/unloading-archive/export.xlsx?from=2026-09-01&to=2026-09-14','/api/purchase-bills','/api/expenses','/api/sales?from=2026-01-01&to=2026-12-31'])assert.equal((await call(path,id)).status,403,path);
   }
+  for(const path of attachmentPaths){
+   const anonymous=await fetch(`http://127.0.0.1:${port}${path}`);assert.equal(anonymous.status,401);assert.equal((await anonymous.json()).errorCode,'AUTH_REQUIRED');
+  }
+  db.prepare("UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE account_id=80006").run();
+  for(const path of attachmentPaths)assert.equal((await call(path,80006)).status,401,path+' revoked admin');
  }finally{db?.close();child.kill();await new Promise(r=>child.exitCode!==null?r():child.once('exit',r));rmSync(dir,{recursive:true,force:true})}
 })
