@@ -4517,3 +4517,7 @@ Object.assign(messages.ms,{'dateReview.ownerDirect':'Kelulusan terus pemilik','d
 Object.assign(messages.en,{'appts.title':'Collection appointments','appts.register':'Register appointment','appts.manage':'Manage collection requests','appts.pending':'Awaiting scheduling','appts.planned':'Scheduled','appts.overdue':'Past due','appts.soon':'Due soon','appts.retry':'Retry','appts.empty':'No open collection appointments.','appts.summary':'{count} open · {urgent} due soon or overdue and not scheduled','appts.back':'Back to appointments'})
 Object.assign(messages.ms,{'appts.title':'Janji temu kutipan','appts.register':'Daftar janji temu','appts.manage':'Urus permintaan kutipan','appts.pending':'Belum dijadualkan','appts.planned':'Sudah dijadualkan','appts.overdue':'Lewat','appts.soon':'Hampir tiba','appts.retry':'Cuba lagi','appts.empty':'Tiada janji temu kutipan terbuka.','appts.summary':'{count} terbuka · {urgent} hampir tiba atau lewat dan belum dijadualkan','appts.back':'Kembali ke janji temu'})
 Object.assign(messages.zh,{'appts.title':'收货预约','appts.register':'登记预约','appts.manage':'管理收货请求','appts.pending':'待排车','appts.planned':'已安排','appts.overdue':'已过预约日期','appts.soon':'即将到期','appts.retry':'重试','appts.empty':'目前没有待处理的收货预约。','appts.summary':'共 {count} 个预约，其中 {urgent} 个即将到期或已过期，仍待排车','appts.back':'返回总览查看预约'})
+
+Object.assign(messages.en,{'nav.workHistory':'History'})
+Object.assign(messages.ms,{'nav.workHistory':'Rekod sejarah'})
+Object.assign(messages.zh,{'nav.workHistory':'历史记录'})

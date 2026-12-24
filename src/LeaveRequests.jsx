@@ -50,5 +50,6 @@ export function UpcomingLeaveCard({account,onOpen}){
  if(!allowed)return null
  const countdown=r=>{const days=leaveDaysUntil(r.start_date,now);return language==='zh'?(days>0?`还有 ${days} 天`:days===0?'今天开始':'请假中'):language==='ms'?(days>0?`${days} hari lagi`:days===0?'Bermula hari ini':'Sedang bercuti'):(days>0?`In ${days} day${days===1?'':'s'}`:days===0?'Starts today':'On leave')}
  const rows=upcomingLeave(data||[],now)
+ if(!rows.length&&!failed)return null
  return <button type="button" className={'upcoming-leave-card'+(rows.length?' has-leave':'')} onClick={onOpen}><strong>{label.title}{data&&!failed?' · '+rows.length:''}</strong>{failed?<span>{label.failed}</span>:data===null?<span>{w.loading}</span>:!rows.length?<span>{label.empty}</span>:rows.map(r=><span className="upcoming-leave-row" key={r.id}><span data-i18n-raw>{r.name}</span><span>{formatDateDisplay(r.start_date)} ～ {formatDateDisplay(r.end_date)} · {w[r.status]} · <strong>{countdown(r)}</strong></span></span>)}</button>
 }

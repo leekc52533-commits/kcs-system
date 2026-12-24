@@ -1,5 +1,5 @@
 import ProofViewer from './ProofViewer.jsx'
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {apiRequest} from './apiClient.js'
 import {useI18n} from './i18n.jsx'
 import {formatDateDisplay} from './dateDisplay.js'
@@ -10,11 +10,12 @@ const labels={
  en:['View original bills','Confirm collected and complete stop','I checked the bill and confirm this customer was collected','Review note (required)','Save failed. Reopen the bills and try again.','Resolve pending approvals first.','Cash payment proof is missing. Add it first.','A single valid bill is required. Resolve the original bills first.','The stop or request has ended. Refresh the review.','Bill number','Service date','Issued at','Driver / vehicle','Payment method','Item','Quantity','Unit price','Amount','Issued','Voided','View payment proof','This records the current reviewer and time, without inventing a historical arrival.','Loading…'],
  ms:['Lihat bil asal','Sahkan kutipan dan lengkapkan hentian','Saya telah menyemak bil dan mengesahkan kutipan pelanggan ini','Catatan semakan (wajib)','Gagal menyimpan. Buka semula bil dan cuba lagi.','Selesaikan permohonan menunggu kelulusan dahulu.','Bukti bayaran tunai tiada. Lengkapkan dahulu.','Satu bil sah diperlukan. Selesaikan bil asal dahulu.','Hentian atau permohonan telah tamat. Muat semula semakan.','Nombor bil','Tarikh kutipan','Masa bil dikeluarkan','Pemandu / kenderaan','Kaedah bayaran','Item','Kuantiti','Harga seunit','Amaun','Dikeluarkan','Dibatalkan','Lihat bukti bayaran','Pengesahan merekod penyemak dan masa semasa tanpa mencipta waktu ketibaan lama.','Memuatkan…']
 }
-export default function WorkCloseCollection({requestId,stop,onSaved}){
+export default function WorkCloseCollection({requestId,stop,onSaved,onBusyChange}){
  const {language}=useI18n(),w=labels[language]||labels.en
  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false)
  const url=`/api/dispatch/work-close/${requestId}/stops/${stop.id}/collection`
  const load=async()=>{setBusy(true);setError('');setData(null);setConfirmed(false);try{setData(await apiRequest(url))}catch{setError(w[4])}finally{setBusy(false)}}
+ useEffect(()=>{onBusyChange?.(busy);return()=>onBusyChange?.(false)},[busy,onBusyChange])
  const save=async()=>{if(!confirmed||!reason.trim()||busy||data?.blocker)return;setBusy(true);setError('');try{await apiRequest(url,{method:'POST',body:JSON.stringify({version:data.version,reason,confirmedCollected:true})});await onSaved()}catch{setError(w[4]);setData(null);setConfirmed(false)}finally{setBusy(false)}}
  return <OutsideCloseDetails busy={busy} dirty={!!reason||confirmed} onToggle={e=>{if(e.currentTarget.open&&!data&&!busy)void load()}}>
   <summary>{w[0]} · <span data-i18n-raw>{stop.branchCode} · {stop.name}</span></summary>

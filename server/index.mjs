@@ -321,7 +321,7 @@ const server = http.createServer(async (request, response) => {
       if(request.method==='GET')return sendJson(response,200,getWorkCloseCollection(requestId,stopId,session))
       if(request.method==='POST')return sendJson(response,200,confirmWorkCloseCollection(requestId,stopId,(await readJson(request)).payload,session))
     }
-    if(request.method==='GET'&&url.pathname==='/api/dispatch/work-close')return sendJson(response,200,{items:listWorkClose(session),history:listWorkCloseHistory(session),targets:workCloseTargets(session),unreported:outstandingClosures(db,kuchingDate())})
+    if(request.method==='GET'&&url.pathname==='/api/dispatch/work-close')return sendJson(response,200,{items:listWorkClose(session),history:listWorkCloseHistory(session,db,{all:url.searchParams.get('scope')==='all'}),targets:workCloseTargets(session),unreported:outstandingClosures(db,kuchingDate())})
     if(request.method==='POST'&&/^\/api\/dispatch\/work-close\/\d+$/.test(url.pathname))return sendJson(response,200,reviewWorkClose(Number(url.pathname.split('/')[4]),(await readJson(request)).payload,session))
     if(request.method==='GET'&&url.pathname==='/api/dispatch/trip-exceptions')return sendJson(response,200,listTripExceptions(url.searchParams.get('date'),session))
     if(request.method==='POST'&&/^\/api\/dispatch\/trip-exceptions\/(stops|trips)\/\d+\/(cancel|complete)$/.test(url.pathname)){

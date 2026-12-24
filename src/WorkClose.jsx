@@ -1,3 +1,5 @@
+import {recentWorkDate} from '../shared/workHistory.js'
+import {kuchingDate} from '../shared/kuchingTime.js'
 import WorkCloseCollection from './WorkCloseCollection.jsx'
 import {formatDateDisplay} from './dateDisplay.js'
 import CenteredNotice from './CenteredNotice.jsx'
@@ -67,21 +69,31 @@ export function WorkCloseRequest({tripId,onSaved}){
  </>}</OutsideCloseDetails>
 }
 
-function Review({item,onSaved,onRefresh,w}){
- const [busy,setBusy]=useState(false),[error,setError]=useState('')
+function Review({item,onSaved,onRefresh,w,onBusyChange}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[childBusy,setChildBusy]=useState(false)
+ useEffect(()=>{onBusyChange?.(busy||childBusy);return()=>onBusyChange?.(false)},[busy,childBusy,onBusyChange])
  const reload=async()=>{setBusy(true);setError('');try{await onRefresh()}catch(e){setError(errorText(e,w))}finally{setBusy(false)}}
  const approve=async()=>{if(busy)return;setBusy(true);setError('');try{await apiRequest('/api/dispatch/work-close/'+item.id,{method:'POST',body:JSON.stringify({decision:'approved',version:item.version})});await onSaved()}catch(e){setError(errorText(e,w))}finally{setBusy(false)}}
  return <div className="work-close"><p>{w.notice}</p>{error&&<CenteredNotice>{error}</CenteredNotice>}
   <button type="button" disabled={busy} onClick={approve}>{w.approve}</button>
   <button type="button" disabled={busy} onClick={reload}>{w.refresh}</button>
-  {!!item.stops.length&&<OutsideCloseDetails busy={busy}><summary>{w.review} ({item.stops.length})</summary><StopList rows={item.stops} w={w}/>{item.stops.filter(s=>['bill','proof'].includes(s.issue)).map(s=><WorkCloseCollection key={s.id} requestId={item.id} stop={s} onSaved={reload}/>)}</OutsideCloseDetails>}
+  {!!item.stops.length&&<OutsideCloseDetails busy={busy}><summary>{w.review} ({item.stops.length})</summary><StopList rows={item.stops} w={w}/>{item.stops.filter(s=>['bill','proof'].includes(s.issue)).map(s=><WorkCloseCollection key={s.id} requestId={item.id} stop={s} onSaved={reload} onBusyChange={setChildBusy}/>)}</OutsideCloseDetails>}
  </div>
 }
-export function WorkCloseApprovals({onSaved}){
+export function WorkCloseRecord({item,onSaved,onRefresh,status='pending',onBusyChange}){
+ const {language}=useI18n(),w=words[language]||words.en
+ return <article><h4 data-i18n-raw>{item.driverName} · {item.plate}</h4><p>{formatDateDisplay(item.date)} · {w.trip} #{item.tripId}</p>
+ {status==='unreported'?<><p>{(priorWords[language]||priorWords.en)[7]}</p>{item.stops?.map(s=><p key={s.id} data-i18n-raw>{s.branchCode} · {s.name}</p>)}</>:<><p data-i18n-raw>{item.reason}</p>{item.reportedStops?.map(s=><p key={s.id} data-i18n-raw>{s.branchCode} · {s.name}：{s.driverReason}</p>)}{status==='pending'?<Review item={item} onSaved={onSaved} onRefresh={onRefresh} w={w} onBusyChange={onBusyChange}/>:<><p>{w[status]}</p>{item.reviewReason&&<p data-i18n-raw>{item.reviewReason}</p>}</>}</>}
+ </article>
+}
+export function WorkCloseApprovals({onSaved,today=kuchingDate()}){
  const{language}=useI18n(),w=words[language]||words.en,[data,setData]=useState({items:[]}),[error,setError]=useState(''),[message,setMessage]=useState('')
  const load=useCallback(async()=>{try{setData(await apiRequest('/api/dispatch/work-close'));setError('')}catch{setError('failed')}},[])
  useEffect(()=>{void load();const timer=setInterval(load,15000);return()=>clearInterval(timer)},[load])
  const saved=async()=>{setMessage(w.saved);await load();onSaved?.()}
- if(!data.items.length&&!data.unreported?.length&&!data.history?.length&&!error&&!message)return null
- return <section className="dashboard-approvals work-close"><h3>{w.queue} ({new Set([...data.items,...(data.unreported||[])].map(r=>r.tripId)).size})</h3>{data.unreported?.map(r=><article key={r.tripId}><h4>{(priorWords[language]||priorWords.en)[7]} · {r.driverName} · {r.plate}</h4><p>{formatDateDisplay(r.date)}</p>{r.stops.map(s=><p key={s.id}>{s.branchCode} · {s.name}</p>)}</article>)}{error&&<CenteredNotice>{w[error]}</CenteredNotice>}{message&&<p role="status">{message}</p>}{data.items.map(r=><article key={r.id}><h4 data-i18n-raw>{r.driverName} · {r.plate}</h4><p>{formatDateDisplay(r.date)} · {w.trip} #{r.tripId}</p><p data-i18n-raw>{r.reason}</p>{r.reportedStops?.map(s=><p key={s.id} data-i18n-raw>{s.branchCode} · {s.name}：{s.driverReason}</p>)}<Review item={r} onSaved={saved} onRefresh={load} w={w}/></article>)}{!!data.history?.length&&<OutsideCloseDetails><summary>{w.history} ({data.history.length})</summary>{data.history.map(r=><article key={r.id}><h4 data-i18n-raw>{r.driverName} · {r.plate}</h4><p>{formatDateDisplay(r.date)} · {w.trip} #{r.tripId}</p><p data-i18n-raw>{r.reason}</p>{r.reportedStops?.map(s=><p key={s.id} data-i18n-raw>{s.branchCode} · {s.name}：{s.driverReason}</p>)}</article>)}</OutsideCloseDetails>}</section>
+ const items=data.items.filter(r=>recentWorkDate(r.date,today)),unreported=(data.unreported||[]).filter(r=>recentWorkDate(r.date,today)),count=new Set([...items,...unreported].map(r=>r.tripId)).size
+ if(!count)return <>{error&&<CenteredNotice>{w[error]}</CenteredNotice>}{message&&<CenteredNotice>{message}</CenteredNotice>}</>
+ return <section className="dashboard-approvals work-close"><h3>{w.queue} ({count})</h3>{error&&<CenteredNotice>{w[error]}</CenteredNotice>}{message&&<CenteredNotice>{message}</CenteredNotice>}
+ {unreported.map(r=><WorkCloseRecord key={'unreported-'+r.tripId} item={r} status="unreported"/>)}
+ {items.map(r=><WorkCloseRecord key={r.id} item={r} onSaved={saved} onRefresh={load}/>)}</section>
 }

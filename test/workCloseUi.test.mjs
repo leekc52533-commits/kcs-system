@@ -8,7 +8,7 @@ for(const k of ['window','document','Node','NodeFilter','HTMLElement','MutationO
 Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configurable:true});globalThis.IS_REACT_ACT_ENVIRONMENT=true
 const{createRoot}=await import('react-dom/client'),vite=await createServer({logLevel:'silent',server:{middlewareMode:true},appType:'custom'})
 after(()=>vite.close())
-const{WorkCloseRequest,WorkCloseApprovals}=await vite.ssrLoadModule('/src/WorkClose.jsx'),{I18nProvider}=await vite.ssrLoadModule('/src/i18n.jsx')
+const{WorkCloseRequest,WorkCloseApprovals,WorkCloseRecord}=await vite.ssrLoadModule('/src/WorkClose.jsx'),{I18nProvider}=await vite.ssrLoadModule('/src/i18n.jsx')
 const change=async(n,value)=>act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set.call(n,value);n.dispatchEvent(new Event('input',{bubbles:true}))})
 const reply=data=>({ok:true,json:async()=>data})
 const select=async(n,value)=>act(async()=>{n.value=value;n.dispatchEvent(new Event('change',{bubbles:true}))})
@@ -76,7 +76,7 @@ test('supervisor approves billed and unfinished customers without arrangements o
   globalThis.fetch=async(url,options={})=>{if(options.method==='POST'){assert.equal(url,'/api/dispatch/work-close/1');sent=JSON.parse(options.body);data.items=[];return reply({status:'approved'})}assert.equal(url,'/api/dispatch/work-close');return reply(data)}
   const root=createRoot(document.getElementById('root'))
   try{
-   await act(async()=>root.render(React.createElement(I18nProvider,{language},React.createElement(WorkCloseApprovals))))
+   await act(async()=>root.render(React.createElement(I18nProvider,{language},React.createElement(WorkCloseApprovals,{today:'2026-11-16'}))))
    assert.equal(document.querySelector('textarea'),null);assert.equal(document.querySelector('select'),null)
    assert.match(document.body.textContent,/Short staffed/);assert.match(document.body.textContent,/Could not return/)
    const approve=[...document.querySelectorAll('button')].find(b=>b.textContent===label)
@@ -139,14 +139,15 @@ test('bill review requires explicit collection confirmation, submits reviewed ve
 })
 
 
-test('approved requests retain employee reasons in optional history without action controls',async()=>{
- globalThis.fetch=async()=>reply({items:[],history:[{id:9,tripId:8,date:'2026-11-16',driverName:'Actual Driver',plate:'QAA',reason:'End work',reportedStops:[{id:3,branchCode:'B3',name:'Actual Branch',driverReason:'Could not return'}]}]})
+test('approved record details retain employee reasons without action controls; overview omits history',async()=>{
+ const item={id:9,tripId:8,date:'2026-11-16',driverName:'Actual Driver',plate:'QAA',reason:'End work',reportedStops:[{id:3,branchCode:'B3',name:'Actual Branch',driverReason:'Could not return'}]}
+ globalThis.fetch=async()=>reply({items:[],history:[item]})
  const root=createRoot(document.getElementById('root'))
  try{
-  await act(async()=>root.render(React.createElement(I18nProvider,{language:'zh'},React.createElement(WorkCloseApprovals))))
-  assert.match(document.body.textContent,/已批准记录/);assert.match(document.body.textContent,/Could not return/)
-  assert.match(document.body.textContent,/结束工作申请 \(0\)/)
+  await act(async()=>root.render(React.createElement(I18nProvider,{language:'zh'},React.createElement(WorkCloseApprovals,{today:'2026-11-16'}))))
+  assert.equal(document.getElementById('root').textContent,'')
+  await act(async()=>root.render(React.createElement(I18nProvider,{language:'zh'},React.createElement(WorkCloseRecord,{item,status:'approved'}))))
+  assert.match(document.body.textContent,/Could not return/);assert.match(document.body.textContent,/Actual Driver/)
   assert.equal(document.querySelector('button'),null);assert.equal(document.querySelector('textarea'),null)
-  assert.equal(document.querySelector('details').open,false)
  }finally{await act(async()=>root.unmount())}
 })

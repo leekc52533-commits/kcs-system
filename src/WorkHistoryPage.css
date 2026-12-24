@@ -1,0 +1,15 @@
+.work-history-toolbar{display:flex;gap:.6rem;flex-wrap:wrap}
+.work-history-toolbar button{border:1px solid #b7d5ce;border-radius:10px;background:white;color:#176f60;padding:.45rem .8rem;font:inherit}
+.work-history-hint{color:#64756f}
+.work-history-scroll{overflow:auto;border:1px solid #dbe5e2;border-radius:12px;background:#fff}
+.work-history-table{width:100%;border-collapse:collapse;font-size:1rem}
+.work-history-table th{white-space:nowrap;padding:4px 8px;line-height:1.2;background:#eff3f8}
+.work-history-table td{padding:1px 8px;line-height:1.1;border-bottom:1px solid #e3e9e7;white-space:pre-line;min-width:90px;max-width:380px}
+.work-history-table .link-button{border:0;background:none;color:#176f60;min-height:28px;white-space:nowrap;font:inherit}
+.work-history-detail{margin-top:1rem;background:white;border:1px solid #bed8d1;border-radius:12px;padding:1rem}
+.work-history-detail summary{cursor:pointer;color:#176f60;font-weight:bold}
+.work-history-detail .work-close{padding:0}
+.work-history-detail fieldset{display:grid;gap:.7rem;border:0;padding:0;margin:1rem 0}
+.work-history-detail label{display:grid;gap:.3rem}
+.work-history-detail input,.work-history-detail select,.work-history-detail textarea{font:inherit;max-width:100%;padding:.5rem;border:1px solid #bed8d1;border-radius:8px}
+.work-history-detail button{margin:.3rem}

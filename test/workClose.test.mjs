@@ -354,3 +354,18 @@ test('completed customers need no reason and stale stop lists must be refreshed 
   assert.deepEqual(listWorkClose(manager,db)[0].reportedStops.map(s=>s.id),[f.stops[1]])
  }finally{db.close()}
 })
+
+test('all-history scope includes more than thirty decisions, preserves rejection audit and denies field staff',()=>{
+ const f=setup(),{db}=f
+ try{
+  const insert=db.prepare("INSERT INTO trip_work_close_requests(trip_id,employee_id,service_date,reason,submitted_stops_json,status,reviewed_at,reviewed_by,review_reason) VALUES(?,1,?,'original',?,?,'2026-11-17 01:00:00','Supervisor','review note')")
+  for(let i=1;i<=35;i++)insert.run(f.tripId,date,JSON.stringify([{id:i,driverReason:'Original reason'}]),i===35?'rejected':'approved')
+  const before=db.prepare('SELECT * FROM trip_work_close_requests ORDER BY id').all()
+  assert.equal(listWorkCloseHistory(manager,db).length,30)
+  const all=listWorkCloseHistory(manager,db,{all:true});assert.equal(all.length,35)
+  assert.equal(all[0].status,'rejected');assert.equal(all[0].reviewedBy,'Supervisor');assert.equal(all[0].reviewReason,'review note')
+  assert.equal(all[0].reportedStops[0].driverReason,'Original reason')
+  for(const role of ['driver','crew'])assert.throws(()=>listWorkCloseHistory({...context,role},db,{all:true}),{code:'PERMISSION_DENIED'})
+  assert.deepEqual(db.prepare('SELECT * FROM trip_work_close_requests ORDER BY id').all(),before)
+ }finally{db.close()}
+})
