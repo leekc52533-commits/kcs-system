@@ -11,6 +11,8 @@ const common={
  noChange:message(400,'更正内容与原单相同，无需重复保存。','The values are unchanged; there is nothing to save.','Nilai tidak berubah; tiada perubahan untuk disimpan.')
 }
 export const adminCorrectionErrors={
+ EXPENSE_PHOTO_ACCESS:message(403,'只有已启用的 Admin 可以修改费用照片。','An active administrator account is required to edit expense photos.','Hanya akaun pentadbir yang aktif boleh mengubah foto belanja.'),
+ EXPENSE_PHOTO_REQUIRED:message(400,'请至少保留一张照片：费用凭证或付款证明。','Keep at least one photo: receipt or payment proof.','Kekalkan sekurang-kurangnya satu foto: resit atau bukti bayaran.'),
  PROTECTED_OWNER_ACCOUNT:message(403,'原始负责人账号受保护，不能由其他账号修改其登录权限或停用。','The original owner account is protected. Other accounts cannot change its login access or disable it.','Akaun pemilik asal dilindungi. Akaun lain tidak boleh mengubah akses log masuk atau menyahaktifkannya.'),
  LAST_FULL_ADMIN_REQUIRED:message(403,'必须保留至少一个已启用且在职的全权管理员账号。','Keep at least one active full administrator whose employment is active.','Kekalkan sekurang-kurangnya satu pentadbir penuh yang aktif dan masih bekerja.'),
  FULL_ADMIN_GRANT_FORBIDDEN:message(403,'只有全权管理员可以授予或撤回全权管理员角色。','Only a full administrator can grant or revoke the full administrator role.','Hanya pentadbir penuh boleh memberikan atau menarik balik peranan pentadbir penuh.'),

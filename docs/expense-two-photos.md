@@ -21,7 +21,7 @@ Reviewed source: GitHub main `1d661d8763e1b437a0340e5d985445d1d8961e6c`, the cur
 - Both images are validated before file creation. Second-file write errors and database failures clean up all new files. The expense and its details/document number are one transaction; attaching two photos never creates two expenses or charges.
 - Expenses and vehicle Expenses have separate receipt/payment columns. Cash Float and full-admin correction dialogs expose both. Payment-proof requests use the existing authorized expense endpoint family and the authenticated in-page viewer. Employee access is not widened.
 - Expense export preserves original bytes and embeds reduced copies of both images, labelled with expense number and evidence type. Existing receipt-sheet name and JPEG/PNG conversion/fallback behavior remain compatible; WebP evidence retains the existing view-in-system fallback.
-- Existing correction controls cannot edit original receipt/payment files. Source snapshots and revision checks include the new metadata. Original financial ownership, service dates, fixed payment method and approval/audit rules are preserved.
+- The original financial correction controls cannot edit receipt/payment files. The subsequently requested separate Admin photo editor is documented in [expense-photo-editing.md](expense-photo-editing.md). Source snapshots and revision checks include the new metadata. Original financial ownership, service dates, fixed payment method and approval/audit rules are preserved.
 - The shared mobile simulator now offers expense entry with both simulated photo slots. Records and balances stay in memory and clear on reset; it makes no real camera, storage, financial or network writes.
 
 ## Verification

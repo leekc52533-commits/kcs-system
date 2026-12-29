@@ -46,8 +46,8 @@ export function refreshAlert(database,employeeId,when=nowKuching()){
 const image=photo=>{if(!photo)return null;const match=/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(photo.dataUrl||''));if(!match)throw fail('A valid JPEG, PNG or WebP proof is required.','INVALID_PHOTO');const bytes=Buffer.from(match[2],'base64');if(!bytes.length||bytes.length>8*1024*1024)throw fail('Proof image must be no larger than 8 MB.','INVALID_PHOTO');const type=match[1],valid=type==='image/jpeg'&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff||type==='image/png'&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||type==='image/webp'&&bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP';if(!valid)throw fail('Proof content does not match its file type.','INVALID_PHOTO');return{bytes,type,extension:type.split('/')[1].replace('jpeg','jpg'),originalName:String(photo.name||'proof')}}
 function saveImage(photo,uploadsRoot){const file=image(photo);if(!file)return{};if(!uploadsRoot)throw fail('Secure upload storage is unavailable.','UPLOAD_UNAVAILABLE',500);const folder=path.resolve(uploadsRoot,'cash-float-proofs'),name=`${crypto.randomUUID()}.${file.extension}`,absolute=path.resolve(folder,name);if(!absolute.startsWith(folder+path.sep))throw fail('Invalid upload path.','INVALID_PHOTO');fs.mkdirSync(folder,{recursive:true});fs.writeFileSync(absolute,file.bytes,{flag:'wx'});return{absolute,storageKey:`cash-float-proofs/${name}`,originalName:file.originalName,contentType:file.type,sizeBytes:file.bytes.length}}
 
-function removeImages(files){for(const file of files)if(file.absolute&&fs.existsSync(file.absolute))fs.unlinkSync(file.absolute)}
-function saveProofs(payload,uploadsRoot){
+export function removeImages(files){for(const file of files)if(file.absolute&&fs.existsSync(file.absolute))fs.unlinkSync(file.absolute)}
+export function saveProofs(payload,uploadsRoot){
   // Validate both before creating files; clean up if the second write fails.
   image(payload.proof);image(payload.paymentProof)
   const files=[]

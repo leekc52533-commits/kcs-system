@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 — Admin expense photo editing
+
+- Added a separate Edit photos action for Operations Admin and Full Administrator in Expenses. Replace/add receipt or payment proof, or remove one while keeping at least one photo.
+- Enforced current active roles, reviewed revisions, pending/void protections, explicit confirmation and idempotent retries on the server. Financial correction access and balances remain unchanged.
+- Retained original files and before/after evidence in immutable correction history with authenticated viewing; failed database/file writes clean up new images.
+- Added service, HTTP and multilingual UI regression coverage and updated the project register. See `docs/expense-photo-editing.md` for validation and deployment limits.
+
 ## 2026-12-29 — Expense receipt and payment proof
 
 - Added two independent photo slots to mobile and management Expenses, including Cash Float entry. Receipt only, payment proof only, and both are accepted; neither is rejected.

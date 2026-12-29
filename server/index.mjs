@@ -6,7 +6,7 @@ import {getWorkCloseCollection,confirmWorkCloseCollection} from './workCloseColl
 import {isFullAdministrator} from './fullAdministratorAccess.mjs'
 import {assertOwnerEmploymentChange} from './protectedOwnerEmployment.mjs'
 import {ensureDocumentCorrectionSchema,getPurchaseCorrection,correctPurchaseBill} from './documentCorrectionService.mjs'
-import {ensureAdminExpenseCorrectionSchema,getAdminExpenseCorrection,correctAdminExpense} from './adminExpenseCorrection.mjs'
+import {ensureAdminExpenseCorrectionSchema,getAdminExpenseCorrection,correctAdminExpense,canEditExpensePhotos,readExpensePhotos,correctExpensePhotos,expensePhotoHistoryFile} from './adminExpenseCorrection.mjs'
 import {completePriorCreditBill} from './purchaseBillingService.mjs'
 import {driverClosures,submitPriorTrip,outstandingClosures} from './previousTripClose.mjs'
 import {writeMemo} from './workMemos.mjs'
@@ -350,7 +350,22 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'GET' && url.pathname === '/api/purchase-bills/export.xlsx') {if(!canViewPurchaseBills(session))return sendJson(response,403,{error:'Purchase Bill archive access is restricted to office staff.'});const file=await purchaseBillsWorkbook(Object.fromEntries(url.searchParams),db,{uploadsRoot:uploadsDir});response.writeHead(200,{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Length':file.buffer.length,'Content-Disposition':`attachment; filename="${billExportFilename('purchases',Object.fromEntries(url.searchParams))}.xlsx"`,'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'});return response.end(file.buffer)}
     if (request.method === 'GET' && /^\/api\/purchase-bills\/proofs\/\d+$/.test(url.pathname)) {if(!canViewPurchaseBills(session))return sendJson(response,403,{error:'Purchase Bill archive access is restricted to office staff.'});const proof=purchasePaymentProofFile(Number(url.pathname.split('/').at(-1)));if(!proof)return sendJson(response,404,{error:'Payment proof not found'});const file=path.resolve(uploadsDir,proof.storage_key),root=path.resolve(uploadsDir)+path.sep;if(!file.startsWith(root)||!fs.existsSync(file))return sendJson(response,404,{error:'Payment proof not found'});response.writeHead(200,{'Content-Type':proof.content_type,'Content-Disposition':'inline','X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'});return fs.createReadStream(file).pipe(response)}
     if (/^\/api\/expenses\/(?:employee|admin)-\d+\/admin-correction$/.test(url.pathname)) {const key=url.pathname.split('/')[3];if(request.method==='GET')return sendJson(response,200,getAdminExpenseCorrection(db,session,key));if(request.method==='POST')return sendJson(response,200,correctAdminExpense(db,session,key,(await readJson(request)).payload));return sendJson(response,405,{error:'Method not allowed'})}
-    if (request.method === 'GET' && url.pathname === '/api/expenses') {if(!canManageCashFloat(session))return sendJson(response,403,{error:'Expense Records access is restricted to office staff.'});return sendJson(response,200,{...listExpenseRecords(Object.fromEntries(url.searchParams)),canCorrect:canCorrectExpense(db,session),canAdminCorrect:isFullAdministrator(db,session)})}
+    if (/^\/api\/expenses\/(?:employee|admin)-\d+\/photos$/.test(url.pathname)) {
+      const key=url.pathname.split('/')[3]
+      if(request.method==='GET')return sendJson(response,200,readExpensePhotos(db,session,key))
+      if(request.method==='POST')return sendJson(response,200,correctExpensePhotos(db,session,key,(await readJson(request)).payload,{uploadsRoot:uploadsDir}))
+      return sendJson(response,405,{error:'Method not allowed'})
+    }
+    const photoHistory=/^\/api\/expenses\/((?:employee|admin)-\d+)\/photos\/history\/([1-9]\d*)\/(before|after)\/(proof|paymentProof)$/.exec(url.pathname)
+    if(request.method==='GET'&&photoHistory){
+      const proof=expensePhotoHistoryFile(db,session,...photoHistory.slice(1))
+      if(!proof)return sendJson(response,404,{error:'Expense receipt not found'})
+      const file=path.resolve(uploadsDir,proof.storageKey),root=path.resolve(uploadsDir)+path.sep
+      if(!file.startsWith(root)||!fs.existsSync(file))return sendJson(response,404,{error:'Expense receipt not found'})
+      response.writeHead(200,{'Content-Type':proof.contentType,'Content-Disposition':'inline','X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'})
+      return fs.createReadStream(file).pipe(response)
+    }
+    if (request.method === 'GET' && url.pathname === '/api/expenses') {if(!canManageCashFloat(session))return sendJson(response,403,{error:'Expense Records access is restricted to office staff.'});return sendJson(response,200,{...listExpenseRecords(Object.fromEntries(url.searchParams)),canCorrect:canCorrectExpense(db,session),canAdminCorrect:isFullAdministrator(db,session),canEditPhotos:canEditExpensePhotos(db,session)})}
     if(request.method==='GET'&&url.pathname==='/api/expense-corrections')return sendJson(response,200,expenseCorrectionCenter(db,session,url.searchParams.get('q')||''))
     if(request.method==='POST'&&/^\/api\/expense-corrections\/\d+\/(approve|reject)$/.test(url.pathname)){const p=url.pathname.split('/');return sendJson(response,200,decideExpenseCorrection(db,session,Number(p[3]),p[4],(await readJson(request)).payload))}
     if (/^\/api\/expenses\/(?:employee|admin)-\d+\/corrections$/.test(url.pathname)){const key=url.pathname.split('/')[3];if(request.method==='GET')return sendJson(response,200,expenseCorrectionHistory(db,session,key));if(request.method==='POST')return sendJson(response,200,requestExpenseCorrection(db,session,key,(await readJson(request)).payload));return sendJson(response,405,{error:'Method not allowed'})}

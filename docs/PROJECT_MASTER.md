@@ -4,7 +4,16 @@ Updated: 29-Dec-26 (Asia/Kuching).
 
 This register links verified project requirements and implementation notes. The repository's `AGENTS.md` remains the record of previously confirmed product requirements. No separate uploaded KCS master file was found during the history-category review.
 
-## Current confirmed change — two expense photos
+## Current confirmed change — Admin expense photo editing
+
+KC requested on 29-Dec-26: “加上admin有权限修改照片”.
+
+- Operations Admin and Full Administrator may add, replace or remove a current expense photo through Expenses → Edit photos. Keep at least one of receipt/payment proof. Employee and company expense records use the same rule.
+- Preserve original images in protected history with operator, timestamp, reason and before/after evidence. Save only after review and confirmation; concurrent changes and repeated requests are checked.
+- Office, Supervisor, Driver and Crew receive no new edit permission. Financial corrections retain their existing permission and approval rules; photo edits never alter amounts, cash float, document number, service date or attribution.
+- Source and verification: [expense-photo-editing.md](expense-photo-editing.md). Production deployment must be verified separately.
+
+## Previous confirmed change — two expense photos
 
 Latest user confirmation on 29-Dec-26: “增加上传两张照片的能力…两张里面只要有一张就可以了”.
 
