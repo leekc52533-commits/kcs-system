@@ -1,3 +1,4 @@
+import {ticketCrewMembership} from './crewTicketSchema.mjs'
 import {cargoReviewRequired} from './cargoControl.mjs'
 import {cargoAttributionSql} from './cargoCorrections.mjs'
 import {unloadingCode} from './routeUnloadingService.mjs'
@@ -42,7 +43,10 @@ export function earningsReport(db,ctx,date,{personal=false}={}){
  const earningsDate=s?.settlementDate||r.collectionDate;
  if(earningsDate<period.start||earningsDate>period.end)continue;
  if(matched)companyKg+=s.weight;else pendingCompanyKg+=Number(r.weight||0)
- for(const m of byBatch.get(r.batchId)||[]){if(personal&&m.employeeId!==Number(ctx.employeeId))continue;const e=add(m.employeeId,m.name);if(matched)e[m.role==='driver'?'driverKg':'crewKg']+=s.weight;else{e.pendingKg+=Number(r.weight||0);e.pendingCount++}e.details.push({...r,earningsDate,settlementDate:s?.settlementDate??null,unloadingNumber:unloadingCode({id:r.recordId,serviceDate:r.sourceDate}),settlementNumber:s?.billNumber??null,role:m.role,matched,settledKg:s?.weight??null,settlementId:s?.id??null,settlementRevision:s?.revision??null})}
+ const participation=ticketCrewMembership(db,r.recordId,r.batchId,byBatch.get(r.batchId)||[])
+ if(participation.stale)r.reviewRequired=true
+ for(const c of participation.unclaimed){if(personal&&c.id!==Number(ctx.employeeId))continue;const e=add(c.id,c.name);e.pendingKg+=Number(r.weight||0);e.pendingCount++;e.details.push({...r,earningsDate,settlementDate:s?.settlementDate??null,role:'crew',registrationRequired:true,matched:false,settledKg:null,unloadingNumber:unloadingCode({id:r.recordId,serviceDate:r.sourceDate}),settlementNumber:s?.billNumber??null})}
+ for(const m of participation.members){if(personal&&m.employeeId!==Number(ctx.employeeId))continue;const e=add(m.employeeId,m.name);if(matched)e[m.role==='driver'?'driverKg':'crewKg']+=s.weight;else{e.pendingKg+=Number(r.weight||0);e.pendingCount++}e.details.push({...r,earningsDate,settlementDate:s?.settlementDate??null,unloadingNumber:unloadingCode({id:r.recordId,serviceDate:r.sourceDate}),settlementNumber:s?.billNumber??null,role:m.role,matched,settledKg:s?.weight??null,settlementId:s?.id??null,settlementRevision:s?.revision??null})}
  }
  for(const a of legacySalesRows(db,all).filter(a=>a.date>=period.start&&a.date<=period.end)){
  if(a.valid)companyKg+=a.weight;else pendingCompanyKg+=a.weight

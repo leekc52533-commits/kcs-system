@@ -1,3 +1,4 @@
+import {listCrewTickets,lookupCrewTicket,claimCrewTicket} from './crewTicketService.mjs'
 import {availableHistoryCategories,listHistoryCategory} from './workHistoryService.mjs'
 import {vehicleRecordAttachment} from './vehicleRecordAttachments.mjs'
 import {attachmentDisposition} from './attachmentDisposition.mjs'
@@ -253,6 +254,9 @@ const server = http.createServer(async (request, response) => {
       const p=(await readJson(request)).payload,id=Number(url.pathname.split('/').at(-1)),kind=url.pathname.split('/')[3]
       return sendJson(response,200,kind==='tickets'?reviewCargoTicket(db,session,id,p):kind==='days'?reviewCargoDay(db,session,id,p):decideCargoInventory(db,session,id,p))
     }
+    if(request.method==='GET'&&url.pathname==='/api/mobile/crew-tickets')return sendJson(response,200,listCrewTickets(db,session))
+    if(request.method==='GET'&&url.pathname==='/api/mobile/crew-tickets/lookup')return sendJson(response,200,lookupCrewTicket(db,session,url.searchParams.get('ticketNumber')))
+    if(request.method==='POST'&&url.pathname==='/api/mobile/crew-tickets/claim')return sendJson(response,200,claimCrewTicket(db,session,(await readJson(request)).payload))
     if(url.pathname==='/api/mobile/cargo-batches'&&request.method==='GET')return sendJson(response,200,cargoContext(db,session))
     if(url.pathname==='/api/mobile/cargo-batches/lookup'&&request.method==='GET')return sendJson(response,200,lookupCargoBatch(db,session,url.searchParams.get('code')))
     if(url.pathname==='/api/mobile/cargo-batches/start'&&request.method==='POST')return sendJson(response,200,startCargoBatch(db,session,(await readJson(request)).payload.tripId))

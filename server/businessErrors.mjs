@@ -1,3 +1,4 @@
+import {crewTicketErrors} from '../shared/crewTicketWords.js'
 import {cargoControlErrors} from '../shared/cargoControlWords.js'
 import {adminCorrectionErrors} from '../shared/adminCorrectionErrors.js'
 // Explicit public business messages only. Never expose arbitrary exceptions or SQL.
@@ -33,7 +34,7 @@ const rules=[
 ]
 export function businessError(error){
  const message=String(error?.message||error||'')
- const correction=cargoControlErrors[error?.code||message]||adminCorrectionErrors[error?.code||message]
+ const correction=crewTicketErrors[error?.code||message]||cargoControlErrors[error?.code||message]||adminCorrectionErrors[error?.code||message]
  if(correction)return{errorCode:error?.code||message,...correction}
  for(const [errorCode,status,pattern,render] of rules){const match=message.match(pattern);if(match)return{errorCode,status,messages:render(match)}}
  return null

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 — Crew weight registration by factory TN
+
+- Replaced attendant H-code joining with physical ticket lookup and explicit per-ticket registration. Enforced original eligibility, current session identity, reviewed revisions, normalized uniqueness, paid-period protection and idempotent claims.
+- Stopped generating H codes, code notifications and next prepared loads after full unloading. Removed the prior crew-join requirement from driver unloading; retained stock control and existing ticket/document identities.
+- Added immutable ticket participation sources/claims, preserving old membership and paid snapshots. Each registered crew member receives the corresponding net settlement weight; unregistered tickets remain visibly pending for that crew member.
+- Updated three-language mobile and management presentation, read-only preview, isolated simulation, project register and earnings documentation. Validation and production status: `docs/crew-ticket-weight.md`.
+
 ## 2026-12-29 — Admin expense photo editing
 
 - Added a separate Edit photos action for Operations Admin and Full Administrator in Expenses. Replace/add receipt or payment proof, or remove one while keeping at least one photo.

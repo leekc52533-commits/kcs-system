@@ -1,3 +1,4 @@
+import {lookupCrewTicket,claimCrewTicket} from '../server/crewTicketService.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
@@ -5,7 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {schemaSql} from '../server/schema.mjs'
-import {startCargoBatch,joinCargoBatch} from '../server/cargoBatchService.mjs'
+import {startCargoBatch} from '../server/cargoBatchService.mjs'
 import {confirmUnloadingWeight} from '../server/unloadingWeightService.mjs'
 import {ensureCargoControl,previewCargoCutover,applyCargoCutover,cargoPolicy,pendingCargoInventory,requestCargoTicketReview,reviewCargoTicket,cargoDaysOutstanding,assertCargoDayReady,submitCargoDay,reviewCargoDay,cargoControlContext,cargoRecordForReview,cargoReviewRequired} from '../server/cargoControl.mjs'
 import {runCutover} from '../scripts/cargo-cutover-20261223.mjs'
@@ -19,7 +20,7 @@ function fixture(file=':memory:'){
  INSERT INTO dispatches(id,dispatch_date,vehicle_id,driver_id,status) VALUES(1,'2026-09-21',1,1,'in_progress');
  INSERT INTO dispatch_trips(id,dispatch_day_id,dispatch_id,trip_number,execution_status) VALUES(1,1,1,1,'in_progress');
  INSERT INTO dispatch_vehicle_assistants(dispatch_day_id,vehicle_id,employee_id) VALUES(1,1,2);`)
- const old=startCargoBatch(db,oldDriver,1);joinCargoBatch(db,crew,old.code)
+ const old=startCargoBatch(db,oldDriver,1);db.prepare("INSERT INTO cargo_batch_members(batch_id,employee_id,name_snapshot,role) VALUES(?,2,'Old Crew','crew')").run(old.id)
  db.exec("UPDATE dispatch_days SET dispatch_date='2026-12-23';UPDATE dispatches SET dispatch_date='2026-12-23',driver_id=3;DELETE FROM dispatch_vehicle_assistants;")
  return{db,old}
 }
@@ -71,10 +72,9 @@ test('each daily issue needs a reason, approval keeps missing tickets pending an
  record(db,2);assert.equal(cargoDaysOutstanding(db,3,'2026-12-24').length,1)
  }finally{db.close()}
 })
-test('same-day normal ticket validates real crew; review access is scoped to record owner or manager',()=>{
+test('same-day unloading does not require prior crew registration; review access remains scoped',()=>{
  const{db}=fixture();try{cutover(db);db.exec('INSERT INTO dispatch_vehicle_assistants(dispatch_day_id,vehicle_id,employee_id) VALUES(1,1,2)');const b=startCargoBatch(db,current,1);record(db,1)
- assert.throws(()=>confirmUnloadingWeight(1,{batchId:b.id,weightKg:500,ticketNumber:'TN1',unloadMode:'full'},current,db),{code:'CARGO_CREW_REQUIRED'})
- joinCargoBatch(db,{...crew,today:current.today},b.code);confirmUnloadingWeight(1,{batchId:b.id,weightKg:500,ticketNumber:'TN1',unloadMode:'full'},current,db)
+ confirmUnloadingWeight(1,{batchId:b.id,weightKg:500,ticketNumber:'TN1',unloadMode:'full'},current,db)
  assert.throws(()=>cargoRecordForReview(db,oldDriver,1),{code:'CARGO_DENIED'});assert.throws(()=>cargoControlContext(db,current,{management:true}),{code:'CARGO_DENIED'});assert.equal(cargoRecordForReview(db,current,1).record.weightKg,500)
  }finally{db.close()}
 })
@@ -90,7 +90,9 @@ test('cutover CLI verifies full backup and leaves source untouched on missing ph
 
 test('reviewed reassignment preserves original link and does not make a real current batch unusable',()=>{
  const{db,old}=fixture();try{record(db,1);confirmUnloadingWeight(1,{batchId:old.id,weightKg:500,ticketNumber:'TN-1',unloadMode:'partial'},current,db);const original=JSON.stringify(db.prepare('SELECT * FROM cargo_batch_unloads WHERE record_id=1').get())
+ const checked=lookupCrewTicket(db,crew,'1');claimCrewTicket(db,crew,{recordId:1,ticketNumber:'1',revision:checked.revision,confirmed:true})
  cutover(db);const fresh=startCargoBatch(db,current,1),q=request(db,1,fresh);approve(db,q)
+ assert.throws(()=>lookupCrewTicket(db,crew,'1'),{code:'CREW_TICKET_NOT_FOUND'});assert.equal(db.prepare('SELECT COUNT(*) n FROM cargo_ticket_crew_sources WHERE record_id=1').get().n,2);assert.equal(db.prepare('SELECT COUNT(*) n FROM cargo_ticket_crew_claims').get().n,1)
  assert.equal(JSON.stringify(db.prepare('SELECT * FROM cargo_batch_unloads WHERE record_id=1').get()),original);assert.equal(db.prepare('SELECT batch_id FROM cargo_unload_correction_revisions WHERE record_id=1').get().batch_id,fresh.id)
  record(db,2);confirmUnloadingWeight(2,{batchId:fresh.id,weightKg:100,ticketNumber:'TN-2',unloadMode:'partial'},current,db);assert.equal(db.prepare('SELECT status FROM unloading_weight_records WHERE id=2').get().status,'confirmed')
  assert.throws(()=>request(db,2,fresh,{deliveryDate:'2027-01-01'}),{code:'CARGO_CONTROL_DATE'})
@@ -98,5 +100,14 @@ test('reviewed reassignment preserves original link and does not make a real cur
 })
 test('read-only preview before additive archive schema has exactly the same revision afterwards',()=>{
  const{db}=fixture();try{db.exec('DROP INDEX cargo_current_vehicle; ALTER TABLE cargo_batches DROP COLUMN operational_archived;');const before=previewCargoCutover(db,current.today);ensureCargoControl(db);assert.equal(previewCargoCutover(db,current.today).revision,before.revision);applyCargoCutover(db,{cutoffDate:current.today,revision:before.revision},owner)
+ }finally{db.close()}
+})
+
+test('displaying plate instead of H code preserves old daily-review revisions and submitted approvals',()=>{
+ const{db}=fixture();try{cutover(db);startCargoBatch(db,current,1);record(db,1)
+ const [raw]=cargoDaysOutstanding(db,3,'2026-12-24'),[display]=cargoControlContext(db,current).days
+ assert.equal(display.revision,raw.revision);assert.equal(display.items.find(i=>i.kind==='batch').plate,'AAA111');assert.equal('plate' in raw.items.find(i=>i.kind==='batch'),false)
+ const q=submitCargoDay(db,current,{...display,items:display.items.map(i=>({key:i.key,outcome:i.kind==='batch'?'carry':'missing_ticket',reason:'Verified actual remaining load'}))})
+ reviewCargoDay(db,owner,q.id,{decision:'approved',reason:'Checked every item'});assert.equal(cargoDaysOutstanding(db,3,'2026-12-24').length,0)
  }finally{db.close()}
 })

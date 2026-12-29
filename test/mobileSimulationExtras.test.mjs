@@ -23,11 +23,22 @@ test('all More adapters use isolated test records: notices, GPS, bills, void rev
  assert.equal((await make().request('/api/bill-voids?scope=own')).items[0].status,'issued')
  await assert.rejects(()=>m.request('/api/future-unknown-action',{method:'POST',body:'{}'}))
 })
-test('cargo partial/full/supplement keep history, guard duplicates and prepare next load',async()=>{
+test('cargo partial/full/supplement keep history, guard duplicates and start the next load without public codes',async()=>{
  const m=make();await post(m,'/api/mobile/trips/1/tomorrow-plan/check',{expectedSignature:m.view().trips[0].driverPlan.signature});m.approve();await post(m,'/api/mobile/trips/1/start');await post(m,'/api/mobile/cargo-batches/start')
  const confirm=mode=>post(m,'/api/mobile/unloading-weights/1/confirm',{weightKg:100,batchId:1,ticketNumber:'TEST-'+mode,unloadMode:mode})
  await confirm('partial');assert.equal((await m.request('/api/mobile/cargo-batches')).items[0].status,'active');await assert.rejects(()=>confirm('partial'))
- await confirm('full');let cargo=await m.request('/api/mobile/cargo-batches');assert.equal(cargo.items[0].status,'closed');assert.equal(cargo.items[1].status,'prepared');assert.equal(cargo.items[0].unloads.length,2)
+ await confirm('full');let cargo=await m.request('/api/mobile/cargo-batches');assert.equal(cargo.items[0].status,'closed');assert.equal(cargo.items.length,1);assert.equal(cargo.items[0].unloads.length,2)
  await confirm('supplement');await post(m,'/api/mobile/cargo-batches/start');cargo=await m.request('/api/mobile/cargo-batches');assert.equal(cargo.items[1].status,'active');cargo.items.length=0;assert.equal((await m.request('/api/mobile/cargo-batches')).items.length,2)
  await post(m,'/api/mobile/leave',{startDate:'2026-10-08',endDate:'2026-10-09',reason:'TEST leave'});m.review(m.view().pending[0].id,'rejected');assert.equal((await m.request('/api/mobile/leave')).items[0].status,'rejected')
+})
+
+test('crew practice registers each physical ticket once, stays isolated and resets with the model',async()=>{
+ const m=make();await post(m,'/api/mobile/trips/1/tomorrow-plan/check',{expectedSignature:m.view().trips[0].driverPlan.signature});m.approve();await post(m,'/api/mobile/trips/1/start');await post(m,'/api/mobile/cargo-batches/start')
+ await post(m,'/api/mobile/unloading-weights/1/confirm',{weightKg:100,batchId:1,ticketNumber:'TN-001',unloadMode:'full'})
+ assert.equal((await m.request('/api/mobile/cargo-batches')).items[0].code,null)
+ const ticket=await m.request('/api/mobile/crew-tickets/lookup?ticketNumber=001'),body={recordId:ticket.recordId,ticketNumber:'001',revision:ticket.revision,confirmed:true}
+ await assert.rejects(()=>post(m,'/api/mobile/crew-tickets/claim',{...body,confirmed:false}),{code:'CREW_TICKET_CONFIRM'})
+ assert.equal((await post(m,'/api/mobile/crew-tickets/claim',body)).replayed,false);assert.equal((await post(m,'/api/mobile/crew-tickets/claim',body)).replayed,true)
+ assert.equal((await m.request('/api/mobile/crew-tickets')).items[0].registered,true);assert.deepEqual((await make().request('/api/mobile/crew-tickets')).items,[])
+ await assert.rejects(()=>m.request('/api/mobile/crew-tickets/lookup?ticketNumber=999'),{code:'CREW_TICKET_NOT_FOUND'})
 })

@@ -107,7 +107,7 @@ test('crew revision corrects both days without adding October 1 crew to October 
   for(const batchId of [26,db.prepare('SELECT batch_id FROM cargo_unload_correction_revisions WHERE record_id=167').get().batch_id]){
    assert.throws(()=>linkCargoUnload(db,{employeeId:2,role:'driver',today:'2026-10-02'},{id:179,vehicle_id:2,driver_employee_id:2},{batchId,ticketNumber:'NEW',unloadMode:'supplement'}),{code:'CARGO_STATE'})
   }
-  const old=lookupCargoBatch(db,{employeeId:2,role:'driver'},'H261001-026');assert.equal(old.attributionOnly,true);assert.equal(old.unloads.length,0)
+  assert.throws(()=>lookupCargoBatch(db,{employeeId:2,role:'driver'},'H261001-026'),{code:'CREW_BATCH_RETIRED'})
   db.prepare("INSERT INTO sales_settlements VALUES(1,999,?,1,'CP-TEST','2026-10-02')").run(JSON.stringify([{slipNumber:'TEST-171',weightKg:1240}]))
   const reconciled=earningsReport(db,ctx,'2026-10-02');assert.equal(reconciled.items.find(e=>e.employeeId===9).driverKg,1240);assert.equal(reconciled.items.find(e=>e.employeeId===10).crewKg,1240)
  }finally{f.close()}

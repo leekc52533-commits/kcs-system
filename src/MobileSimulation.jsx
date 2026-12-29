@@ -1,3 +1,5 @@
+import CrewTickets from './CrewTickets.jsx'
+import {crewTicketWords} from '../shared/crewTicketWords.js'
 import SimulationDateReview from './SimulationDateReview.jsx'
 import {customerDateWords} from '../shared/customerDatePromise.js'
 import {formatDateDisplay} from './dateDisplay.js'
@@ -10,7 +12,7 @@ import CenteredNotice from './CenteredNotice.jsx'
 import './MobileSimulation.css'
 
 export default function MobileSimulation(){
- const[language,setLanguage]=useState('zh'),[access,setAccess]=useState(null),[model,setModel]=useState(null),[data,setData]=useState(null),[error,setError]=useState(''),[payment,setPayment]=useState('Credit'),[generation,setGeneration]=useState(0)
+ const[language,setLanguage]=useState('zh'),[access,setAccess]=useState(null),[model,setModel]=useState(null),[data,setData]=useState(null),[error,setError]=useState(''),[payment,setPayment]=useState('Credit'),[generation,setGeneration]=useState(0),[crewPractice,setCrewPractice]=useState(false)
  const languageRef=useRef(language);languageRef.current=language
  const w=key=>simulationLabel(language,key)
  useEffect(()=>{
@@ -39,6 +41,6 @@ export default function MobileSimulation(){
   <div className="simulation-banner"><strong>{w('title')}</strong><LanguageSelector compact/><button onClick={exit}>{w('exit')}</button></div>
   {error&&<CenteredNotice onClose={()=>setError('')}>{simulationLabel(language,error)||error}</CenteredNotice>}
   {!access&&!error&&<p>{w('loading')}</p>}
-  {model&&data&&<><div className="simulation-toolbar"><label>{w('cash')}<select value={payment} onChange={e=>setPayment(e.target.value)}><option value="Credit">Credit</option><option value="Cash">Cash</option></select></label><button onClick={()=>reset()}>{w('reset')}</button>{!data.approved&&<button onClick={approve}>{w('approve')}</button>}</div><div className="simulation-reviews">{(data.pending||[]).map(r=><div key={r.id}><b>{w(r.kind==='order'?'orderRequest':r.kind)} · {r.branchName}</b><p>{r.reason} {formatDateDisplay(r.targetDate||'')}</p>{r.kind==='date'&&r.reasonCode==='customer'?<SimulationDateReview request={r} onReview={review}/>:['approved','rejected'].map(decision=><button key={decision} onClick={()=>{try{setData(model.review(r.id,decision));setGeneration(n=>n+1)}catch(e){setError(e.message)}}}>{w(decision)}</button>)}</div>)}</div>{(data.promisedDates||[]).map(date=><button key={date} disabled={Boolean(data.pending?.length)} onClick={()=>{try{setData(model.openPromisedDate(date));setGeneration(n=>n+1);setError('')}catch(e){setError(e.message)}}}>{(customerDateWords[language]||customerDateWords.en).view}: {formatDateDisplay(date)}</button>)}<SimulationPhone key={model.instanceKey} generation={generation} data={data}/></>}
+  {model&&data&&<><div className="simulation-toolbar"><label>{w('cash')}<select value={payment} onChange={e=>setPayment(e.target.value)}><option value="Credit">Credit</option><option value="Cash">Cash</option></select></label><button onClick={()=>reset()}>{w('reset')}</button>{!data.approved&&<button onClick={approve}>{w('approve')}</button>}</div><div className="simulation-reviews">{(data.pending||[]).map(r=><div key={r.id}><b>{w(r.kind==='order'?'orderRequest':r.kind)} · {r.branchName}</b><p>{r.reason} {formatDateDisplay(r.targetDate||'')}</p>{r.kind==='date'&&r.reasonCode==='customer'?<SimulationDateReview request={r} onReview={review}/>:['approved','rejected'].map(decision=><button key={decision} onClick={()=>{try{setData(model.review(r.id,decision));setGeneration(n=>n+1)}catch(e){setError(e.message)}}}>{w(decision)}</button>)}</div>)}</div>{(data.promisedDates||[]).map(date=><button key={date} disabled={Boolean(data.pending?.length)} onClick={()=>{try{setData(model.openPromisedDate(date));setGeneration(n=>n+1);setError('')}catch(e){setError(e.message)}}}>{(customerDateWords[language]||customerDateWords.en).view}: {formatDateDisplay(date)}</button>)}<button onClick={()=>setCrewPractice(v=>!v)}>{(crewTicketWords[language]||crewTicketWords.en).title}</button>{crewPractice&&<CrewTickets key={model.instanceKey}/>}<SimulationPhone key={model.instanceKey} generation={generation} data={data}/></>}
  </main></I18nProvider>
 }

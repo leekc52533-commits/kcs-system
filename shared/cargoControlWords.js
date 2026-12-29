@@ -1,4 +1,5 @@
 const labels={
+ eligible:['原派车跟车员（按磅单登记）','Assigned attendants (register per ticket)','Attendant ditugaskan (daftar setiap tiket)'],
  title:['旧桶、补单与每日核对','Old loads, late tickets and daily checks','Muatan lama, tiket lewat dan semakan harian'],
  help:['旧桶待出货不阻挡今天开新桶。旧货出货时选择对应旧桶，并核对原收货人员；新货使用今天的新桶。','Old stock does not block a new load. Select its original batch and check the collection team when delivering old stock; use today’s batch for new stock.','Muatan lama tidak menghalang muatan baharu. Semasa menghantar stok lama, pilih batch asal dan semak pasukan kutipan; gunakan batch hari ini untuk stok baharu.'],
  ticketForm:['旧桶出货／补交或更正秤单','Old-load delivery / late or corrected ticket','Hantar muatan lama / tiket lewat atau pembetulan'],

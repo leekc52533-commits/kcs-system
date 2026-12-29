@@ -4,7 +4,16 @@ Updated: 29-Dec-26 (Asia/Kuching).
 
 This register links verified project requirements and implementation notes. The repository's `AGENTS.md` remains the record of previously confirmed product requirements. No separate uploaded KCS master file was found during the history-category review.
 
-## Current confirmed change — Admin expense photo editing
+## Current confirmed change — crew registration by factory ticket
+
+KC confirmed on 29-Dec-26 that the attendant should enter the unloading weighbridge ticket number, and that the system should stop generating an additional number to avoid confusion.
+
+- Replace H-code entry with physical factory TN lookup, review and explicit per-ticket confirmation. Each original eligible attendant registers independently; retries never duplicate weight.
+- New loading/unloading retains internal stock relationships but generates no public H number, no number popup and no prepared next batch on full unloading. Driver unloading no longer waits for crew to join by H code.
+- Earnings continue to use uniquely matched factory settlement net weight and settlement date. Rates, company deduplication, original attribution, old-stock review and paid snapshots remain protected. Historical ticket membership is retained without recalculation.
+- Source, test results and deployment limits: [crew-ticket-weight.md](crew-ticket-weight.md). Production installation remains unverified; publishing main alone is not deployment.
+
+## Previous confirmed change — Admin expense photo editing
 
 KC requested on 29-Dec-26: “加上admin有权限修改照片”.
 

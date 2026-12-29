@@ -1,3 +1,4 @@
+import {crewTicketErrors} from '../shared/crewTicketWords.js'
 import {translateUi} from './translations.js'
 import {dateRequestReasonChoices,customerDateWords} from '../shared/customerDatePromise.js'
 import {evidenceProblem} from '../shared/dateRequestEvidence.js'
@@ -15,7 +16,10 @@ export function createMobileSimulation({date,paymentMethod='Credit',language=()=
  const stops=[1,2,3].map(n=>({id:n,branchId:'TEST-B'+n,branchName:'TEST Branch '+n,nextScheduledDate:n===3?null:addCalendarDays(date,n+2),customerName:'TEST Customer',routeNumber:1,stopSequence:n,status:'locked',gpsAvailable:true,latitude:1.55,longitude:110.35,address:'TEST ONLY',area:'TEST',zoneGroup:'TEST',timeRestriction:'—',arrivedAt:null,billCreated:false,paymentProofUploaded:false,arrangementRequests:[],rescheduleHistory:null,deferred:false}))
  const promisedStops=[]
  const pending=[],intakes=[],unloading=[],cargo=[],cargoReviews=[],cargoReports=[];let requestSequence=0
- const expenses=[]
+ const expenses=[],crewTickets=[]
+ const ticketKey=s=>String(s||'').trim().toUpperCase().replace(/\s+/g,'').replace(/^TN-?(?=\d+$)/,'')
+ const addCrewTicket=(id,b,ticketNumber,weightKg,deliveryDate)=>crewTickets.push({recordId:id,ticketNumber,collectionDate:b.collectionDate,deliveryDate,plate:b.plate,driverName:b.driverName,weightKg,settledKg:null,registered:false,canRegister:true,revision:'TEST-TICKET-'+id})
+ const crewFail=code=>{throw Object.assign(new Error(crewTicketErrors[code].messages[language()]||crewTicketErrors[code].messages.en),{code})}
  const bills=new Map(),products=[{productId:1,productCode:'OCC',fullName:'OCC (TEST)',shortForm:'OCC (TEST)',unit:'kg',currentPrice:0.2}]
  const fail=key=>{throw new Error(simulationLabel(language(),key))}
  const queue=r=>{const item={...r,id:++requestSequence,status:'pending'};pending.push(item);return item}
@@ -31,7 +35,7 @@ export function createMobileSimulation({date,paymentMethod='Credit',language=()=
   const r=pending[index],stop=stops.find(s=>s.id===r.stopId)
   if(r.kind==='cargo_ticket'||r.kind==='cargo_day'){
    const list=r.kind==='cargo_ticket'?cargoReviews:cargoReports,q=list.find(q=>q.id===r.id);q.status=decision;q.review_reason='TEST REVIEW';
-   if(decision==='approved'&&r.kind==='cargo_ticket'){const b=cargo.find(b=>b.id===q.payload.batchId),p=q.payload;unloading.push({id:p.recordId,code:'TEST-WEIGHT-'+p.recordId,registrationNumber:'TEST VEHICLE',confirmedWeightKg:p.weightKg,status:'confirmed',serviceDate:p.deliveryDate});b.unloads.push({recordId:p.recordId,ticketNumber:p.ticketNumber});if(p.unloadMode==='full')b.status='closed'}
+   if(decision==='approved'&&r.kind==='cargo_ticket'){const b=cargo.find(b=>b.id===q.payload.batchId),p=q.payload;unloading.push({id:p.recordId,code:'TEST-WEIGHT-'+p.recordId,registrationNumber:'TEST VEHICLE',confirmedWeightKg:p.weightKg,status:'confirmed',serviceDate:p.deliveryDate});b.unloads.push({recordId:p.recordId,ticketNumber:p.ticketNumber});addCrewTicket(p.recordId,b,p.ticketNumber,Number(p.weightKg),p.deliveryDate);if(p.unloadMode==='full')b.status='closed'}
    pending.splice(index,1);return view()
   }
   if(extras.review(r,decision)){pending.splice(index,1);return view()}
@@ -75,22 +79,33 @@ export function createMobileSimulation({date,paymentMethod='Credit',language=()=
   if(method==='POST'&&url==='/api/mobile/cargo-control/tickets'){
    const b=cargo.find(b=>b.id===Number(payload.batchId));if(!b||!payload.reason?.trim()||!payload.ticketNumber?.trim()||!(Number(payload.weightKg)>0)||payload.deliveryDate>date||payload.deliveryDate<b.collectionDate||unloading.some(u=>u.id===Number(payload.recordId)))fail('bill')
    const existing=cargoReviews.find(q=>q.payload.recordId===Number(payload.recordId)&&q.status==='pending');if(existing)return copy(existing)
-   const r=queue({kind:'cargo_ticket',branchName:b.code,reason:payload.reason});cargoReviews.push({...r,plate:b.plate,target:copy(b),payload:{...payload,batchId:b.id,source:{record:{driver_name_snapshot:'TEST DRIVER',service_date:date}}}});return copy(r)
+   const r=queue({kind:'cargo_ticket',branchName:b.plate,reason:payload.reason});cargoReviews.push({...r,plate:b.plate,target:copy(b),payload:{...payload,batchId:b.id,source:{record:{driver_name_snapshot:'TEST DRIVER',service_date:date}}}});return copy(r)
   }
   if(method==='POST'&&url==='/api/mobile/cargo-control/days'){if(!payload.items?.length||payload.items.some(i=>!i.reason?.trim()))fail('bill');const r=queue({kind:'cargo_day',branchName:'TEST',reason:payload.items.map(i=>i.reason).join(' / ')});cargoReports.push({...r,employeeName:'TEST DRIVER',service_date:payload.date,items:payload.items});return copy(r)}
+  if(method==='GET'&&url==='/api/mobile/crew-tickets')return copy({items:crewTickets})
+  if(method==='GET'&&url.startsWith('/api/mobile/crew-tickets/lookup?')){
+   const ticket=crewTickets.find(t=>ticketKey(t.ticketNumber)===ticketKey(new URL(url,'https://simulation.invalid').searchParams.get('ticketNumber')))
+   if(!ticket)crewFail('CREW_TICKET_NOT_FOUND');return copy(ticket)
+  }
+  if(method==='POST'&&url==='/api/mobile/crew-tickets/claim'){
+   const ticket=crewTickets.find(t=>t.recordId===payload.recordId&&ticketKey(t.ticketNumber)===ticketKey(payload.ticketNumber))
+   if(!ticket)crewFail('CREW_TICKET_NOT_FOUND');if(payload.confirmed!==true)crewFail('CREW_TICKET_CONFIRM');if(payload.revision!==ticket.revision)crewFail('CREW_TICKET_STALE')
+   const replayed=ticket.registered;ticket.registered=true;ticket.canRegister=false;return copy({...ticket,replayed})
+  }
   if(method==='GET'&&url==='/api/mobile/cargo-batches')return copy({controlEnabled:true,items:cargo,trips:execution==='in_progress'?[{tripId:1,vehicleId:1,plate:'TEST VEHICLE'}]:[],notifications:[]})
   if(method==='POST'&&url==='/api/mobile/cargo-batches/start'){
    if(execution!=='in_progress')fail('order')
    let b=cargo.find(b=>b.status==='prepared');if(b){b.status='active';b.collectionDate=date}
-   else if(!cargo.some(b=>b.status==='active'))cargo.push({id:cargo.length+1,vehicleId:1,status:'active',code:'TEST-CARGO-'+(cargo.length+1),plate:'TEST VEHICLE',driverName:'TEST DRIVER',collectionDate:date,members:[{employeeId:1,name:'TEST DRIVER',role:'driver'}],unloads:[]})
+   else if(!cargo.some(b=>b.status==='active'))cargo.push({id:cargo.length+1,vehicleId:1,status:'active',code:null,plate:'TEST VEHICLE',driverName:'TEST DRIVER',collectionDate:date,members:[{employeeId:1,name:'TEST DRIVER',role:'driver'}],unloads:[]})
    return{ok:true}
   }
   if(method==='POST'&&url==='/api/mobile/unloading-weights/recognize'){if(execution!=='in_progress'||!payload.photo?.dataUrl)fail('bill');return{id:unloading.length+1,code:'TEST-WEIGHT-'+(unloading.length+1),recognizedWeightKg:100,ocrStatus:'recognized'}}
   if(method==='POST'&&/^\/api\/mobile\/unloading-weights\/\d+\/confirm$/.test(url)){
    const b=cargo.find(b=>String(b.id)===String(payload.batchId))
-   if(!b||!Number.isFinite(Number(payload.weightKg))||!(payload.weightKg>0)||!payload.ticketNumber?.trim()||!['full','partial','supplement'].includes(payload.unloadMode)||b.unloads.some(u=>u.ticketNumber===payload.ticketNumber.trim())||b.status==='prepared'||(b.status==='closed')!==(payload.unloadMode==='supplement'))fail('bill')
+   if(!b||!Number.isFinite(Number(payload.weightKg))||!(payload.weightKg>0)||!payload.ticketNumber?.trim()||!['full','partial','supplement'].includes(payload.unloadMode)||cargo.some(c=>c.unloads.some(u=>ticketKey(u.ticketNumber)===ticketKey(payload.ticketNumber)))||b.status==='prepared'||(b.status==='closed')!==(payload.unloadMode==='supplement'))fail('bill')
    const id=unloading.length+1;unloading.push({id,code:'TEST-WEIGHT-'+id,registrationNumber:'TEST VEHICLE',confirmedWeightKg:Number(payload.weightKg),weightKg:Number(payload.weightKg),createdAt:new Date().toISOString(),status:'confirmed',serviceDate:date});b.unloads.push({recordId:id,ticketNumber:payload.ticketNumber.trim()})
-   if(payload.unloadMode==='full'){b.status='closed';cargo.push({id:cargo.length+1,vehicleId:1,status:'prepared',code:'TEST-CARGO-'+(cargo.length+1),plate:'TEST VEHICLE',driverName:'TEST DRIVER',collectionDate:date,members:[{employeeId:1,name:'TEST DRIVER',role:'driver'}],unloads:[]})}
+   if(payload.unloadMode==='full')b.status='closed'
+   addCrewTicket(id,b,payload.ticketNumber.trim(),Number(payload.weightKg),date)
    return{ok:true}
   }
   if(method==='GET'&&url.startsWith('/api/mobile/earnings?'))return{period:{start:date.slice(0,7)+'-01',end:date.slice(0,7)+'-15'},unlinkedCount:0,items:[{employeeId:1,name:'TEST DRIVER',driverKg:100,crewKg:0,pendingKg:0,rate:0.03,crewRate:0,amount:3,paidAt:null,details:[]}]}
