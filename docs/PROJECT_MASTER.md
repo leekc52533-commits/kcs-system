@@ -11,7 +11,7 @@ KC confirmed on 29-Dec-26 that the attendant should enter the unloading weighbri
 - Replace H-code entry with physical factory TN lookup, review and explicit per-ticket confirmation. Each original eligible attendant registers independently; retries never duplicate weight.
 - New loading/unloading retains internal stock relationships but generates no public H number, no number popup and no prepared next batch on full unloading. Driver unloading no longer waits for crew to join by H code.
 - Earnings continue to use uniquely matched factory settlement net weight and settlement date. Rates, company deduplication, original attribution, old-stock review and paid snapshots remain protected. Historical ticket membership is retained without recalculation.
-- Source, test results and deployment limits: [crew-ticket-weight.md](crew-ticket-weight.md). Production installation remains unverified; publishing main alone is not deployment.
+- Source, test results and deployment limits: [crew-ticket-weight.md](crew-ticket-weight.md). KC supplied `DEPLOYMENT=OK` for production version `652414b262d0b59f8b040bab3c11fec912817501` on 29-Dec-26, with backup `/var/lib/kcs/data/backups/crew-ticket-20261229T114805Z`. Deployment is recorded from the supplied terminal result; first live employee registration remains unobserved.
 
 ## Previous confirmed change — Admin expense photo editing
 

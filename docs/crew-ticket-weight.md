@@ -33,7 +33,13 @@ New checks cover normalized TNs and leading zeros, later registration after assi
 
 ## Publication and deployment
 
-Source publication is separate from production installation. No production connection was available for this change; live deployment and live-account smoke checks remain pending.
+KC supplied the production terminal result on 29-Dec-26:
+
+- `VERSION=652414b262d0b59f8b040bab3c11fec912817501`
+- `BACKUP=/var/lib/kcs/data/backups/crew-ticket-20261229T114805Z`
+- `DEPLOYMENT=OK`
+
+The provided deployment script emits OK only after the pinned source version, active service, local/public health responses, SQLite integrity and both new crew tables pass its checks. Record this as user-reported successful production deployment; the assistant did not directly operate or inspect the server. A real employee's first TN registration has not yet been observed. The backup timestamp is 29-Dec-26 19:48:05 Asia/Kuching (11:48:05 UTC).
 
 Publish API and frontend together using the established production backup/build/restart process documented in `expense-two-photos.md`. Preserve database/uploads, historical H strings, claim/source tables and audit evidence. Verify `kcs-api` health, deployment marker and a controlled crew ticket registration before reporting live completion. Existing employee browser tabs should refresh to use the new TN entry.
 

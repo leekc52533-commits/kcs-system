@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 — Production deployment reported successful
+
+- KC supplied `VERSION=652414b262d0b59f8b040bab3c11fec912817501` and `DEPLOYMENT=OK` from the AWS terminal after running the provided backup/build/deploy checks.
+- Backup: `/var/lib/kcs/data/backups/crew-ticket-20261229T114805Z`. Updated the project register with user-reported deployment evidence; no direct live employee registration was observed.
+
 ## 2026-12-29 — Crew weight registration by factory TN
 
 - Replaced attendant H-code joining with physical ticket lookup and explicit per-ticket registration. Enforced original eligibility, current session identity, reviewed revisions, normalized uniqueness, paid-period protection and idempotent claims.
