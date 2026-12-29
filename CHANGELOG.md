@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-29 — Independent driver and attendant test system
+
+- Added a separate HTTPS 8443 test deployment with synthetic admin/driver/crew accounts, current sample trips, isolated DB/uploads/cookies and explicit admin reset/location setup.
+- Kept ordinary attendance, arrival, expense and TN registration rules; added visible TEST labels and test document prefixes. Blocked external integrations and protected production storage through startup checks and the dedicated service configuration.
+- Added a pinned-release AWS installer, tri-language test controls, live API isolation/reset tests and deployment instructions. Source readiness is separate from AWS installation; production was not redeployed by this change. See `docs/sandbox.md`.
+
 ## 2026-12-29 — Production deployment reported successful
 
 - KC supplied `VERSION=652414b262d0b59f8b040bab3c11fec912817501` and `DEPLOYMENT=OK` from the AWS terminal after running the provided backup/build/deploy checks.

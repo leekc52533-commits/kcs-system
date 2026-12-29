@@ -4,7 +4,16 @@ Updated: 29-Dec-26 (Asia/Kuching).
 
 This register links verified project requirements and implementation notes. The repository's `AGENTS.md` remains the record of previously confirmed product requirements. No separate uploaded KCS master file was found during the history-category review.
 
-## Current confirmed change — crew registration by factory ticket
+## Current confirmed change — independent employee test system
+
+KC confirmed a separate test system for driver and attendant accounts, then selected the existing domain on HTTPS port 8443 and requested AWS installation guidance. No DNS change or second server is required for this selected layout.
+
+- Separate service, unprivileged user, database, photos and session cookie; synthetic test administrator/driver/attendant accounts and current sample trips. No production records or credentials copied.
+- TEST labels, ordinary employee workflows/approval rules, isolated per-ticket weight registration and expense proofs; administrator can set synthetic GPS locations and explicitly reset every test record/photo/session.
+- Source and local validation are prepared. **AWS installation has not yet been observed**; the test URL is planned, not declared live. Production deployment status below is unchanged.
+- Installation, isolation boundaries, test-account handling and reset: [sandbox.md](sandbox.md).
+
+## Previous confirmed change — crew registration by factory ticket
 
 KC confirmed on 29-Dec-26 that the attendant should enter the unloading weighbridge ticket number, and that the system should stop generating an additional number to avoid confusion.
 

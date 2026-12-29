@@ -1,3 +1,5 @@
+import {sandboxMode,sessionCookieName} from './sandboxConfig.mjs'
+import {sandboxStatus,requestSandboxReset,setSandboxLocation,assertSandboxWriteCapacity} from './sandboxService.mjs'
 import {listCrewTickets,lookupCrewTicket,claimCrewTicket} from './crewTicketService.mjs'
 import {availableHistoryCategories,listHistoryCategory} from './workHistoryService.mjs'
 import {vehicleRecordAttachment} from './vehicleRecordAttachments.mjs'
@@ -125,7 +127,7 @@ function sendJson(response, status, value) {
 
 const meta=request=>({ipAddress:request.socket.remoteAddress||null,userAgent:request.headers['user-agent']||null})
 const cookies=request=>Object.fromEntries(String(request.headers.cookie||'').split(';').map(item=>item.trim().split('=').map(decodeURIComponent)).filter(item=>item.length===2))
-const sessionCookie=(token,maxAge)=>`kcs_session=${encodeURIComponent(token||'')}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${process.env.KCS_HTTPS==='1'?'; Secure':''}`
+const sessionCookie=(token,maxAge)=>`${sessionCookieName}=${encodeURIComponent(token||'')}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${process.env.KCS_HTTPS==='1'?'; Secure':''}`
 const networkUrls=()=>Object.values(os.networkInterfaces()).flat().filter(item=>item&&item.family==='IPv4'&&!item.internal).map(item=>`http://${item.address}:5175`)
 function permissionFor(pathname,method){if(isEmployeeBillVoidRoute(pathname,method))return'mobile';if(isNoGoodsPhotoPath(pathname))return'mobile';if(pathname.startsWith('/api/mobile/'))return'mobile';if(/^\/api\/gps-collector\/branch\/[^/]+\/withdraw$/.test(pathname)||pathname==='/api/gps-collector'||/^\/api\/gps-collector\/\d+\/(adopt|review|photo)$/.test(pathname)||/^\/api\/temporary-locations\/\d+\/adopt$/.test(pathname))return'gps_review';if(pathname.startsWith('/api/gps-collection')||/^\/api\/gps-collector\/branch\/[^/]+$/.test(pathname))return'gps_capture';if(pathname.startsWith('/api/auth/accounts')||pathname==='/api/auth/audit')return'accounts';if(/^\/api\/gps-migration\/(?:batches\/\d+\/commit|rows\/\d+\/resolve)$/.test(pathname))return'gps_migration_approve';if(pathname.startsWith('/api/gps-migration'))return'gps_migration';return'desktop'}
 
@@ -159,6 +161,13 @@ const server = http.createServer(async (request, response) => {
   trackApiRequest(request,response,requestId)
   try {
     const url = new URL(request.url, `http://${request.headers.host || 'localhost'}`)
+    if(sandboxMode){
+      response.setHeader('X-KCS-Environment','sandbox')
+      if(request.headers.origin&&request.headers.origin!==process.env.KCS_SANDBOX_ORIGIN)return sendJson(response,403,{error:'Test origin mismatch'})
+      if(url.pathname==='/api/auth/bootstrap')return sendJson(response,403,{error:'Test accounts are provisioned by the test launcher'})
+      if(url.pathname.startsWith('/api/integrations/'))return sendJson(response,403,{error:'External integrations are disabled in the test system'})
+    }
+    if(request.method==='GET'&&url.pathname==='/api/environment')return sendJson(response,200,{mode:sandboxMode?'sandbox':'production',...(sandboxMode?{origin:process.env.KCS_SANDBOX_ORIGIN}:{} )})
     if (request.method === 'OPTIONS') {
       response.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Jodoo-Token' })
       return response.end()
@@ -168,7 +177,7 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'POST' && url.pathname === '/api/auth/bootstrap') return sendJson(response,201,bootstrapAccount((await readJson(request)).payload,meta(request)))
     if (request.method === 'POST' && url.pathname === '/api/auth/login') {const result=login((await readJson(request)).payload,meta(request));response.setHeader('Set-Cookie',sessionCookie(result.token,12*3600));return sendJson(response,200,{account:result.account,expiresAt:result.expiresAt})}
     if (request.method === 'POST' && url.pathname === '/api/integrations/jodoo/webhook') {const token=request.headers['x-jodoo-token']||url.searchParams.get('token');if(!verifyJodooWebhookToken(token))return sendJson(response,401,{error:'Invalid Jodoo webhook token'});const{rawBody,payload}=await readJson(request);return sendJson(response,202,{accepted:true,...recordJodooWebhook(rawBody,payload)})}
-    let session=getSession(cookies(request).kcs_session)
+    let session=getSession(cookies(request)[sessionCookieName])
     if (request.method === 'GET' && url.pathname === '/api/auth/session') return sendJson(response,200,{account:session||null})
     if(!session)return sendJson(response,401,{error:'请先登录 KCS'})
     if(url.pathname==='/api/acting-collector/simulation-access'){if(request.method!=='GET')return sendJson(response,403,{code:'PREVIEW_READ_ONLY'});assertPreviewManager(session);return sendJson(response,200,{allowed:true,date:kuchingDate()})}
@@ -191,6 +200,19 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'POST' && url.pathname === '/api/auth/change-password') return sendJson(response,200,changePassword(session,(await readJson(request)).payload))
     if (request.method === 'PATCH' && url.pathname === '/api/auth/preferences') return sendJson(response,200,{account:updateOwnPreferences(session,(await readJson(request)).payload)})
     if(session.mustChangePassword)return sendJson(response,403,{error:'首次登录必须先修改密码',code:'PASSWORD_CHANGE_REQUIRED'})
+    if(url.pathname.startsWith('/api/sandbox/')){
+      if(!sandboxMode)return sendJson(response,404,{error:'Not found'})
+      if(request.method==='GET'&&url.pathname==='/api/sandbox/status')return sendJson(response,200,sandboxStatus(db,session))
+      if(request.method==='POST'&&url.pathname==='/api/sandbox/location')return sendJson(response,200,setSandboxLocation(db,session,(await readJson(request)).payload))
+      if(request.method==='POST'&&url.pathname==='/api/sandbox/reset'){
+        const result=requestSandboxReset(db,session,(await readJson(request)).payload)
+        sendJson(response,202,result)
+        setTimeout(()=>{server.close();process.exit(75)},800).unref()
+        return
+      }
+      return sendJson(response,404,{error:'Not found'})
+    }
+    if(sandboxMode&&['POST','PATCH','PUT'].includes(request.method))assertSandboxWriteCapacity()
     if(url.pathname==='/api/personal-menu'&&request.method==='GET')return sendJson(response,200,readPersonalMenu(db,session))
     if(url.pathname==='/api/personal-menu'&&request.method==='PUT')return sendJson(response,200,savePersonalMenu(db,session,(await readJson(request)).payload))
     if(url.pathname==='/api/company-menu'&&request.method==='GET')return sendJson(response,200,readMenu(db,session))
@@ -750,7 +772,7 @@ ensureRecommendations()
 const stopIncomeScheduler=startIncomeScheduler(db)
 server.listen(port, host, () => {
   console.log(`[KCS API] ready on http://${host}:${port}`)
-  for(const url of networkUrls())console.log(`[KCS Mobile] ${url}`)
+  for(const url of sandboxMode?[]:networkUrls())console.log(`[KCS Mobile] ${url}`)
   console.log(`[KCS API] database: ${databasePath}`)
   console.log(`[KCS API] uploads: ${uploadsDir}`)
 })

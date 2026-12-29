@@ -1,3 +1,4 @@
+import {sandboxMode,assertSandboxDatabase} from './sandboxConfig.mjs'
 import {ensureExpensePhotoSchema} from './expensePhotoSchema.mjs'
 import {ensureCargoControl} from './cargoControl.mjs'
 import {ensurePurchaseBackfillSchema} from './purchaseBackfillSchema.mjs'
@@ -75,7 +76,9 @@ export const uploadsDir = path.join(dataDir, 'uploads')
 export const databasePath = path.resolve(process.env.KCS_DB_PATH || path.join(dataDir, 'kcs-dispatch.db'))
 
 fs.mkdirSync(uploadsDir, { recursive: true })
+const databaseWasPresent=fs.existsSync(databasePath)
 export const db = new DatabaseSync(databasePath)
+if(sandboxMode)assertSandboxDatabase(db,databaseWasPresent)
 db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;')
 db.exec(schemaSql)
 ensureCargoControl(db)
@@ -435,8 +438,7 @@ function normalizeOfficialVehicles() {
     db.exec('COMMIT')
   } catch(error){db.exec('ROLLBACK');throw error}
 }
-normalizeOfficialVehicles()
-enableQtw2704Support(db)
+if(!sandboxMode){normalizeOfficialVehicles();enableQtw2704Support(db)}
 db.exec(`
   INSERT OR IGNORE INTO employee_job_roles(employee_id,role,is_primary,created_by)
   SELECT id,
