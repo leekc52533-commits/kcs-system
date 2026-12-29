@@ -3727,6 +3727,16 @@ operationalUiMessages.push(
 operationalUiMessages.push(...[["Search customer / branch name or address", "Search customer / branch name or address", "Cari nama pelanggan / cawangan atau alamat", "搜索客户／分店名称或地址"], ["Enter a customer name or address to search.", "Enter a customer name or address to search.", "Masukkan nama pelanggan atau alamat untuk carian.", "请输入客户名称或地址。"], ["Map search requires a Google Places API key.", "Map search requires a Google Places API key.", "Carian peta memerlukan kunci Google Places API.", "地图搜索需要配置 Google Places API 密钥。"], ["Enable Places API (New) and authorize the server API key in Google Cloud.", "Enable Places API (New) and authorize the server API key in Google Cloud.", "Aktifkan Places API (New) dan benarkan kunci API pelayan dalam Google Cloud.", "请在 Google Cloud 启用 Places API (New)，并授权服务器 API 密钥。"]])
 operationalUiMessages.push(...[["Search name, address or coordinates", "Search name, address or coordinates", "Cari nama, alamat atau koordinat", "输入店名、地址或坐标"], ["Enter a name, address or coordinates.", "Enter a name, address or coordinates.", "Masukkan nama, alamat atau koordinat.", "请输入店名、地址或坐标。"]])
 operationalUiMessages.push(...[["Enter coordinates as latitude, longitude", "Enter coordinates as latitude, longitude", "Masukkan koordinat sebagai latitud, longitud", "请输入坐标，格式：纬度, 经度"], ["Latitude must be between -90 and 90", "Latitude must be between -90 and 90", "Latitud mesti antara -90 hingga 90", "纬度必须介于 -90 至 90"], ["Longitude must be between -180 and 180", "Longitude must be between -180 and 180", "Longitud mesti antara -180 hingga 180", "经度必须介于 -180 至 180"]])
+operationalUiMessages.push(
+ ['Expense receipt','Expense receipt','Resit perbelanjaan','费用单据'],
+ ['Payment proof','Payment proof','Bukti bayaran','付款凭证'],
+ ['View payment proof','View payment proof','Lihat bukti bayaran','查看付款凭证'],
+ ['Upload at least one photo: receipt or payment proof. You may upload both.','Upload at least one photo: receipt or payment proof. You may upload both.','Muat naik sekurang-kurangnya satu foto: resit atau bukti bayaran. Boleh muat naik kedua-duanya.','费用单据或付款凭证，至少上传一张，也可以两张都上传。'],
+ ['Upload at least one photo: receipt or payment proof.','Upload at least one photo: receipt or payment proof.','Muat naik sekurang-kurangnya satu foto: resit atau bukti bayaran.','请至少上传一张费用单据或付款凭证。'],
+ ['✓ Expense and photos saved.','✓ Expense and photos saved.','✓ Perbelanjaan dan foto disimpan.','✓ 费用及照片已保存。'],
+ ['The photo upload is too large. Retake the photos.','The photo upload is too large. Retake the photos.','Foto yang dimuat naik terlalu besar. Ambil foto semula.','上传的照片太大，请重新拍摄。'],
+ ['Save Expense','Save Expense','Simpan perbelanjaan','保存费用']
+)
 for(const row of operationalUiMessages)for(const text of row)operationalAliases.set(normalizeUiText(text),row)
 export function translateUi(language,source,variables={}){
   const value=String(source??''),normalized=normalizeUiText(value),row=operationalAliases.get(normalized)
@@ -4521,3 +4531,7 @@ Object.assign(messages.zh,{'appts.title':'收货预约','appts.register':'登记
 Object.assign(messages.en,{'nav.workHistory':'History'})
 Object.assign(messages.ms,{'nav.workHistory':'Rekod sejarah'})
 Object.assign(messages.zh,{'nav.workHistory':'历史记录'})
+
+Object.assign(messages.en,{'apiError.expense_photo_required':'Upload at least one photo: receipt or payment proof.'})
+Object.assign(messages.ms,{'apiError.expense_photo_required':'Muat naik sekurang-kurangnya satu foto: resit atau bukti bayaran.'})
+Object.assign(messages.zh,{'apiError.expense_photo_required':'请至少上传一张费用单据或付款凭证。'})

@@ -11,7 +11,7 @@ const money=value=>`RM ${(Number(value||0)/100).toFixed(2)}`
 const entered=value=>{const time=text(value).match(/T(\d{2}:\d{2})/)?.[1];return time?`${date(value)} ${time}`:date(value)}
 export const archiveKeys={
  ledger:['serviceDateLabel','employeeName','transactionTypeLabel','amountLabel','paymentChannel','ledgerReference','description','createdBy','createdAtLabel','receiptLabel'],
- expense:['expenseNumber','correctionStatus','serviceDateLabel','expenseTypeLabel','employeeName','category','description','amountLabel','paymentMethod','referenceNumber','vehiclePlate','odometerKm','companyName','tinNumber','remarks','createdBy','createdAtLabel','receiptLabel'],
+ expense:['expenseNumber','correctionStatus','serviceDateLabel','expenseTypeLabel','employeeName','category','description','amountLabel','paymentMethod','referenceNumber','vehiclePlate','odometerKm','companyName','tinNumber','remarks','createdBy','createdAtLabel','receiptLabel','paymentProofLabel'],
  purchase:['serviceDateLabel','billNumber','issuedTime','paymentMethod','customerName','branchName','issuedBy','crew','car','totalLabel','proofLabel','customerReceipt','statusLabel']
 }
 // Compare legacy PYYYYMMDD and current PYYMMDD numbers on the same date scale.
@@ -36,7 +36,8 @@ export function archiveValue(kind,row,key,sort=false){
  if(key==='odometerKm')return row.odometerKm==null?'':sort?Number(row.odometerKm):text(row.odometerKm)
  if(key==='expenseTypeLabel')return row.expenseType==='admin'?'Admin Expense':'Employee Expense'
  if(key==='customerReceipt')return text(row.billNumber)
- if(key==='receiptLabel')return row.hasProof?'Uploaded':'Missing'
+ if(key==='receiptLabel')return (row.expenseType?(row.hasReceipt??row.hasProof):row.hasProof)?'Uploaded':'Missing'
+ if(key==='paymentProofLabel')return row.hasPaymentProof?'Uploaded':'Missing'
  if(key==='proofLabel')return row.proofId?'Uploaded':row.paymentMethod==='Credit'?'Not required':'Missing'
  if(key==='statusLabel')return row.status==='voided'?'Voided':'Issued'
  if(key==='car')return text(row.registrationNumber||row.vehicleCode)

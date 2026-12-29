@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 — Expense receipt and payment proof
+
+- Added two independent photo slots to mobile and management Expenses, including Cash Float entry. Receipt only, payment proof only, and both are accepted; neither is rejected.
+- Added authenticated payment-proof viewing alongside original receipts in Expenses, vehicle Expenses, Cash Float and full-admin corrections. Filters and Excel exports distinguish and retain both evidence types.
+- Added repeatable nullable payment-photo columns at startup. Preserved legacy receipts, original file bytes, account permissions, correction audits and single ledger postings; failed saves remove newly written files and retain form photos.
+- Updated the shared in-memory mobile simulator, project register and verified regression coverage in `docs/expense-two-photos.md`.
+
 ## 2026-12-29 — Independent History categories
 
 - Replaced the combined History table with 13 category pages, including separate leave, scheduling/GPS changes and purchase/sales/expense corrections.

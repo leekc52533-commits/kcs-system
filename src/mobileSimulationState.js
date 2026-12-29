@@ -1,3 +1,4 @@
+import {translateUi} from './translations.js'
 import {dateRequestReasonChoices,customerDateWords} from '../shared/customerDatePromise.js'
 import {evidenceProblem} from '../shared/dateRequestEvidence.js'
 import {createSimulationExtras} from './mobileSimulationExtras.js'
@@ -14,6 +15,7 @@ export function createMobileSimulation({date,paymentMethod='Credit',language=()=
  const stops=[1,2,3].map(n=>({id:n,branchId:'TEST-B'+n,branchName:'TEST Branch '+n,nextScheduledDate:n===3?null:addCalendarDays(date,n+2),customerName:'TEST Customer',routeNumber:1,stopSequence:n,status:'locked',gpsAvailable:true,latitude:1.55,longitude:110.35,address:'TEST ONLY',area:'TEST',zoneGroup:'TEST',timeRestriction:'—',arrivedAt:null,billCreated:false,paymentProofUploaded:false,arrangementRequests:[],rescheduleHistory:null,deferred:false}))
  const promisedStops=[]
  const pending=[],intakes=[],unloading=[],cargo=[],cargoReviews=[],cargoReports=[];let requestSequence=0
+ const expenses=[]
  const bills=new Map(),products=[{productId:1,productCode:'OCC',fullName:'OCC (TEST)',shortForm:'OCC (TEST)',unit:'kg',currentPrice:0.2}]
  const fail=key=>{throw new Error(simulationLabel(language(),key))}
  const queue=r=>{const item={...r,id:++requestSequence,status:'pending'};pending.push(item);return item}
@@ -109,7 +111,19 @@ export function createMobileSimulation({date,paymentMethod='Credit',language=()=
    else stop.arrangementRequests.push(copy(r))
    return{ok:true,pending:true}
   }
-  if(method==='GET'&&url==='/api/mobile/cash-float')return{configured:false}
+  if(method==='GET'&&url==='/api/mobile/cash-float'){
+   const expenseCents=expenses.reduce((sum,item)=>sum+item.amountCents,0)
+   return copy({configured:true,balanceCents:50000-expenseCents,lowBalance:false,today:{topUpCents:0,purchaseCents:0,expenseCents},vehicles:[{id:1,vehicleCode:'TEST',registrationNumber:'TEST VEHICLE'}],transactions:expenses.map(item=>({...item,amountCents:-item.amountCents}))})
+  }
+  if(method==='POST'&&url==='/api/expenses/recognize')return{status:'unavailable',fields:{}}
+  if(method==='POST'&&url==='/api/mobile/cash-float/expenses'){
+   if(!payload.proof?.dataUrl&&!payload.paymentProof?.dataUrl)throw new Error(translateUi(language(),'Upload at least one photo: receipt or payment proof.'))
+   const amount=Number(payload.amount),category=payload.category||payload.description
+   if(!Number.isFinite(amount)||amount<=0||amount>1000000||!['Fuel','Services','Repair','Spare Parts','Road Tax','Puspakom','Insurance','Other'].includes(category)||!payload.companyName?.trim()||!payload.referenceNumber?.trim())fail('bill')
+   if(category!=='Other'&&(Number(payload.vehicleId)!==1||payload.odometerKm==null||String(payload.odometerKm).trim()===''||!Number.isFinite(Number(payload.odometerKm))||Number(payload.odometerKm)<0))fail('bill')
+   const item={id:expenses.length+1,transactionType:'expense',amountCents:Math.round(amount*100),serviceDate:date,description:payload.description||'Other',hasReceipt:Boolean(payload.proof?.dataUrl),hasPaymentProof:Boolean(payload.paymentProof?.dataUrl)}
+   expenses.push(item);return{transactionId:item.id,documentNumber:'TEST-E-'+item.id}
+  }
   if(method==='POST'&&/^\/api\/mobile\/trips\/1\/tomorrow-plan\/(order|check)$/.test(url)){
    if(approved||payload.expectedSignature!==String(revision))fail('order')
    if(parts[6]==='check'){checked=true;checkedAt=new Date().toISOString()}

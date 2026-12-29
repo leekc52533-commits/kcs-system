@@ -4,7 +4,18 @@ Updated: 29-Dec-26 (Asia/Kuching).
 
 This register links verified project requirements and implementation notes. The repository's `AGENTS.md` remains the record of previously confirmed product requirements. No separate uploaded KCS master file was found during the history-category review.
 
-## Current confirmed change
+## Current confirmed change — two expense photos
+
+Latest user confirmation on 29-Dec-26: “增加上传两张照片的能力…两张里面只要有一张就可以了”.
+
+- A single expense has an expense-receipt slot and a payment-proof slot. Accept either one alone or both; reject neither. Do not make both mandatory.
+- Employee mobile, management Employee/Admin Expenses and Cash Float entry share this rule. Existing merchant/invoice, category-specific vehicle/odometer and amount rules are unchanged.
+- Both evidence types are independently viewable, filterable and included in expense exports; original one-photo records stay intact. No changes to balances, ownership or correction permissions beyond recording the one new expense.
+- Additive startup columns only, with no historic data rewrite. Source publication and production deployment remain separate.
+
+Implementation and verification: [expense-two-photos.md](expense-two-photos.md).
+
+## Previous confirmed change — History categories
 
 KC requested that History records all be separated by category, specifically including leave and modifications. The latest clarification was “全部都要分开”.
 

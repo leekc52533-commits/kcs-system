@@ -1,3 +1,4 @@
+import {ensureExpensePhotoSchema} from './expensePhotoSchema.mjs'
 import {ensureCargoControl} from './cargoControl.mjs'
 import {ensurePurchaseBackfillSchema} from './purchaseBackfillSchema.mjs'
 import {applyV86Migration} from './migrationV86.mjs'
@@ -78,6 +79,7 @@ export const db = new DatabaseSync(databasePath)
 db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;')
 db.exec(schemaSql)
 ensureCargoControl(db)
+ensureExpensePhotoSchema(db)
 
 function ensureColumn(table, column, definition) {
   const columns = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((item) => item.name))

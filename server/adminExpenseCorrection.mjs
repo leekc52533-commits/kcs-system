@@ -51,7 +51,7 @@ function view(db,key,state){
   employeeName:employee?(db.prepare('SELECT name FROM employees WHERE id=?').get(row.employee_id)?.name||''):'Admin / Company',serviceDate:row.service_date,createdAt:row.created_at,createdBy:row.created_by_name_snapshot,
   category:detail?.category||row.category||(vehicleExpenseCategories.includes(row.description)?row.description:'Other'),description:row.description||'',amountCents:Math.abs(row.amount_cents),amount:(Math.abs(row.amount_cents)/100).toFixed(2),
   paymentMethod:employee?'Cash Float':row.payment_method,referenceNumber:row.reference_number||'',vehicleId:detail?.vehicle_id??null,vehiclePlate:detail?.vehicle_plate||'',odometerKm:detail?.odometer_km??null,companyName:detail?.company_name||'',tinNumber:detail?.tin_number||'',remarks:detail?.remarks||'',
-  hasProof:Boolean(employee?row.proof_storage_key:row.receipt_storage_key),receiptUrl:`/api/expenses/${key}/receipt`,cashPayment:employee||row.payment_method==='Cash'}
+  hasReceipt:Boolean(employee?row.proof_storage_key:row.receipt_storage_key),hasPaymentProof:Boolean(row.payment_proof_storage_key),hasProof:Boolean((employee?row.proof_storage_key:row.receipt_storage_key)||row.payment_proof_storage_key),paymentProofUrl:`/api/expenses/${key}/payment-proof`,receiptUrl:`/api/expenses/${key}/receipt`,cashPayment:employee||row.payment_method==='Cash'}
 }
 const snapshot=(state,record)=>({source:state.row,details:state.detail,record})
 const revision=state=>digest({source:state.row,details:state.detail,amountRevision:state.amountRevision,correctionRevision:state.correctionRevision})
