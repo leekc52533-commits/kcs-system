@@ -4,9 +4,11 @@ Confirmed by KC on 29-Dec-26. Drivers and attendants may perform real applicatio
 
 ## Installation status
 
-KC's AWS terminal evidence on 29-Dec-26 confirms Node `v24.18.0`, an active **Caddy** service listening on 80/443, no Nginx command, no `kcs-sandbox` service, and no listeners on 8443/8788. The first installer (`780f85b822ab23d39650213a4a3021c152938f41`) stopped at its Nginx prerequisite without a useful error. This was an installer/environment mismatch, not an incorrect user command.
+KC's initial AWS terminal evidence on 29-Dec-26 confirmed Node `v24.18.0`, an active **Caddy** service listening on 80/443, no Nginx command, no `kcs-sandbox` service, and no listeners on 8443/8788. The first installer (`780f85b822ab23d39650213a4a3021c152938f41`) stopped at its Nginx prerequisite without a useful error. This was an installer/environment mismatch, not an incorrect user command.
 
-The corrected source supports the existing Caddy service and reports failures explicitly. **Successful AWS test installation, firewall access and live employee browser use remain unverified.** Production remains the user-reported `652414b262d0b59f8b040bab3c11fec912817501` deployment; publishing this source does not itself deploy production or the test service.
+**Subsequent installation reported successful by KC on 29-Dec-26.** The supplied AWS terminal output includes `SANDBOX_VERSION=d7a8bcf2bdbc74a9622795a0eae7cc2326e1f3f5`, `SANDBOX_INSTALL=OK`, `PRODUCTION_HEALTH=OK`, initialization of synthetic accounts, and the enabled `kcs-sandbox.service` symlink. This establishes installer/local HTTPS success from the user-provided result; external firewall access, browser TEST labels/login and employee device use remain unverified.
+
+Config/diagnostic backup: `/var/tmp/kcs-sandbox-config-t8TqTVIu`. Credentials stay in `/var/lib/kcs-sandbox/accounts.txt` and were not shared. The Caddy messages concern input formatting only; validation and installation succeeded, so no formatting rewrite is required for this deployment. Production remains the user-reported `652414b262d0b59f8b040bab3c11fec912817501` application deployment. The test installation output reports that its API/database were not modified.
 
 ## Layout and protections
 

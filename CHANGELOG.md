@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-29 — AWS test installation reported successful
+
+- KC supplied `SANDBOX_VERSION=d7a8bcf2bdbc74a9622795a0eae7cc2326e1f3f5`, `SANDBOX_INSTALL=OK` and `PRODUCTION_HEALTH=OK`, with the test service enabled and synthetic accounts initialized.
+- Recorded config backup `/var/tmp/kcs-sandbox-config-t8TqTVIu` and retained credentials only on the AWS host. Caddy formatting warnings did not prevent validation or success.
+- Updated the project register and test installation status from the supplied terminal evidence. External 8443 access, TEST banner/login and real-device employee workflows remain to be verified. Documentation only; no service or application change.
+
 ## 2026-12-29 — Fix test installation on the existing Caddy server
 
 - User-provided AWS evidence confirmed Caddy on 80/443, no Nginx command, Node 24.18.0 and no test service. The original installer's silent Nginx prerequisite caused the failed attempt.
