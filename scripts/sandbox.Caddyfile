@@ -1,0 +1,22 @@
+# BEGIN KCS isolated sandbox managed v1
+https://dispatch.leesaiker.com:8443 {
+	root * /opt/kcs-sandbox/current/dist
+	header {
+		X-KCS-Environment sandbox
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		Cache-Control "no-store"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+	}
+	request_body {
+		max_size 30MB
+	}
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8788
+	}
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}
+# END KCS isolated sandbox managed v1

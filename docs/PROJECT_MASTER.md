@@ -10,7 +10,8 @@ KC confirmed a separate test system for driver and attendant accounts, then sele
 
 - Separate service, unprivileged user, database, photos and session cookie; synthetic test administrator/driver/attendant accounts and current sample trips. No production records or credentials copied.
 - TEST labels, ordinary employee workflows/approval rules, isolated per-ticket weight registration and expense proofs; administrator can set synthetic GPS locations and explicitly reset every test record/photo/session.
-- Source and local validation are prepared. **AWS installation has not yet been observed**; the test URL is planned, not declared live. Production deployment status below is unchanged.
+- KC supplied AWS diagnostics after the first installation attempt: Node `v24.18.0`, Caddy active on 80/443, Nginx absent, `kcs-sandbox` not found, and 8443/8788 unused. The initial Nginx-only installer exited early. The corrected installer detects Caddy, preserves existing routes, backs up and validates its managed 8443 addition, checks production/test health, and reports/rolls back activation failures. It does not restart the production API or change its database.
+- **Successful AWS test installation has not yet been observed**; the test URL is planned, not declared live. Production deployment status below is unchanged. The next step is to run the corrected pinned installer, obtain `SANDBOX_INSTALL=OK`, then verify the existing 8443 firewall rule and actual browser TEST labels/login.
 - Installation, isolation boundaries, test-account handling and reset: [sandbox.md](sandbox.md).
 
 ## Previous confirmed change — crew registration by factory ticket

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 — Fix test installation on the existing Caddy server
+
+- User-provided AWS evidence confirmed Caddy on 80/443, no Nginx command, Node 24.18.0 and no test service. The original installer's silent Nginx prerequisite caused the failed attempt.
+- Detect the active proxy and support Caddy with a backed-up, validated, managed 8443 block; preserve existing routes and check disk/live drift. Gracefully reload the proxy, keep `kcs-api` running, and verify both production and test HTTPS before success. Retain the existing Nginx path for servers already using it.
+- Report prerequisite and stage failures, stop on failed dependency installation, and restore service/configuration on activation failure without overwriting a concurrent operator edit. No database/schema, business workflow or permission changes.
+- Added Caddy configuration/HTTPS integration and installer fault-injection tests. Updated project status and installation/recovery documentation; successful AWS installation remains unverified.
+
 ## 2026-12-29 — Independent driver and attendant test system
 
 - Added a separate HTTPS 8443 test deployment with synthetic admin/driver/crew accounts, current sample trips, isolated DB/uploads/cookies and explicit admin reset/location setup.
