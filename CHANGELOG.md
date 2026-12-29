@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-29 — Independent History categories
+
+- Replaced the combined History table with 13 category pages, including separate leave, scheduling/GPS changes and purchase/sales/expense corrections.
+- Added read-only category APIs with source-specific permissions, safe before/after fields and complete historical date coverage. Existing memo, appointment and finish-work processing remains intact.
+- Added independent columns, filtering, sorting, complete-result export and 100-row display pagination. Kept Overview's yesterday/today and empty-state behavior.
+- Recorded requirements and verification in `docs/PROJECT_MASTER.md` and `docs/history-categories.md`; no data migration is required.
+
 ## Schema v24
 
 - Added stable Material Categories with approved Paper, Aluminium and Scrap Iron mappings; all other Products remain Uncategorized.

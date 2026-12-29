@@ -1,3 +1,4 @@
+import {availableHistoryCategories,listHistoryCategory} from './workHistoryService.mjs'
 import {vehicleRecordAttachment} from './vehicleRecordAttachments.mjs'
 import {attachmentDisposition} from './attachmentDisposition.mjs'
 import {cargoDaysOutstanding,cargoControlContext,requestCargoTicketReview,reviewCargoTicket,submitCargoDay,reviewCargoDay,decideCargoInventory,cargoRecordForReview} from './cargoControl.mjs'
@@ -195,6 +196,8 @@ const server = http.createServer(async (request, response) => {
     if(url.pathname==='/api/company-menu'&&request.method==='PUT')return sendJson(response,200,saveMenu(db,session,(await readJson(request)).payload))
     const permission=permissionFor(url.pathname,request.method)
     if(!accountCan(session,permission))return sendJson(response,403,{error:'此账号没有权限执行该操作'})
+    if(request.method==='GET'&&url.pathname==='/api/work-history')return sendJson(response,200,{categories:availableHistoryCategories(db,session,{gpsReview:accountCan(session,'gps_review')})})
+    if(request.method==='GET'&&/^\/api\/work-history\/[^/]+$/.test(url.pathname))return sendJson(response,200,listHistoryCategory(db,session,url.pathname.split('/')[3],{gpsReview:accountCan(session,'gps_review')}))
     if (request.method === 'GET' && url.pathname === '/api/auth/accounts') return sendJson(response,200,{items:listAccounts(session)})
     if (request.method === 'POST' && url.pathname === '/api/auth/accounts') return sendJson(response,201,createAccount((await readJson(request)).payload,session,meta(request)))
     if (request.method === 'PATCH' && /^\/api\/auth\/accounts\/\d+$/.test(url.pathname)) {const payload=(await readJson(request)).payload;if(Array.isArray(payload.permissions)&&session.role!=='owner_admin')return sendJson(response,403,{error:'只有Owner Admin可以授权敏感资料权限'});return sendJson(response,200,updateAccount(Number(url.pathname.split('/').at(-1)),payload,session,meta(request)))}

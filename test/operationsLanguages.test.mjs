@@ -6,6 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {createServer} from 'vite'
 import {JSDOM} from 'jsdom'
 import {translateUi,operationalUiMessages} from '../src/translations.js'
+import {defaultMenuLayout} from '../shared/menuLayout.js'
 const dom=new JSDOM('<!doctype html><html><body></body></html>',{url:'http://localhost/?page=operations&tab=weekly'})
 for(const k of ['window','document','Node','NodeFilter','HTMLElement','MutationObserver','Event','MouseEvent','PopStateEvent','localStorage','sessionStorage'])globalThis[k]=dom.window[k]
 Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configurable:true})
@@ -24,8 +25,11 @@ const item={branchId:'B10048',branchName:'Daily',area:'BATU 7',zone:'Serian B â€
 const day={id:1,dispatch_date:'2026-09-13',status:'draft',revision:1,routeBoards:[{routeNumber:2,name:'Kuching MPKS',customerCount:1,vehicleId:2,registrationNumber:'QM630S',approvalStatus:'draft',stops:[]}]}
 const vehicle={id:2,registrationNumber:'QM630S',vehicleCode:'Lorry 6',status:'available'}
 let calls=[]
-function mockFetch(url,options={}){calls.push([url,options]);let data={};
+function mockFetch(url,options={}){calls.push([url,options]);let data={items:[],history:[],unreported:[],targets:[]};
  if(url==='/api/auth/session')data={account:{id:1,username:'supervisor',role:'supervisor',employeeName:'KC',preferredLanguage:'en',permissions:[]}}
+ else if(url==='/api/personal-menu'||url==='/api/company-menu')data={layout:defaultMenuLayout(),canEdit:false,revision:0}
+ else if(url==='/api/work-history')data={categories:['memo','appointment','close','leave']}
+ else if(String(url).startsWith('/api/work-history/'))data={items:[]}
  else if(url==='/api/system/status')data={database:'connected',schemaVersion:54}
  else if((String(url).includes('/api/dispatch/week')||url==='/api/dispatch/ensure-rolling-week'))data={days:[],vehicles:[],employees:[]}
  else if(url==='/api/dashboard/summary')data={routeReadyCount:1,branchCount:1,scheduledMissingGpsCount:0,noScheduleCount:0,unmatchedScheduleCount:0}
@@ -83,6 +87,23 @@ test('mobile billing and expense form show localized text with stable expense ca
 })
 test('supervisor enters overview from an old URL and saved collector mode',async()=>{
  window.history.replaceState({kcsPage:'operations'},'','/?page=operations&tab=weekly');sessionStorage.setItem('kcs_acting_collector_mode','1');const view=await mount('en',app.default,{});try{assert.equal(new URLSearchParams(window.location.search).get('page'),'dashboard');assert.ok(view.container.querySelector('.dashboard-features'));assert.equal(view.container.querySelector('.mobile-app'),null);const operations=[...view.container.querySelectorAll('.sidebar nav button')].find(b=>b.textContent.includes('Dispatch & Collection'));assert.ok(operations);await act(async()=>{operations.click();await new Promise(r=>setTimeout(r,30))});assert.equal(new URLSearchParams(window.location.search).get('page'),'operations');assert.ok(view.container.querySelector('.planner-page'))}finally{await view.close()}
+})
+
+test('History navigation uses separate URLs, category titles and a directory back action',async()=>{
+ const view=await mount('en',app.default,{})
+ try{
+  const entry=[...view.container.querySelectorAll('.sidebar nav button')].find(b=>b.textContent.includes('History'));assert.ok(entry)
+  await act(async()=>{entry.click();await new Promise(r=>setTimeout(r,30))})
+  assert.equal(document.querySelectorAll('.work-history-categories button').length,4)
+  const leave=[...view.container.querySelectorAll('.work-history-categories button')].find(b=>b.textContent.includes('Leave records'))
+  await act(async()=>{leave.click();await new Promise(r=>setTimeout(r,30))})
+  assert.equal(new URLSearchParams(window.location.search).get('tab'),'leave')
+  assert.equal(view.container.querySelector('header.topbar .record-page-title').textContent,'Leave records')
+  const back=[...view.container.querySelectorAll('.work-history-toolbar button')].find(b=>b.textContent==='Back to categories')
+  await act(async()=>{back.click();await new Promise(r=>setTimeout(r,30))})
+  assert.equal(new URLSearchParams(window.location.search).get('tab'),null)
+  assert.equal(view.container.querySelectorAll('.work-history-categories button').length,4)
+ }finally{await view.close()}
 })
 
 test('area and zone creation dialog translates labels and preserves input values',async()=>{

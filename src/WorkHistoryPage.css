@@ -1,4 +1,8 @@
 .work-history-toolbar{display:flex;gap:.6rem;flex-wrap:wrap}
+.work-history-toolbar{align-items:center}
+.work-history-categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.work-history-categories button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:1rem;min-height:72px;padding:16px 20px;border:1px solid #bed8d1;border-radius:12px;background:white;color:#176f60;font:inherit;font-weight:600;cursor:pointer}
+.work-history-categories button:hover,.work-history-categories button:focus-visible{background:#e8f5f0;outline:2px solid #176f60;outline-offset:2px}
 .work-history-toolbar button{border:1px solid #b7d5ce;border-radius:10px;background:white;color:#176f60;padding:.45rem .8rem;font:inherit}
 .work-history-hint{color:#64756f}
 .work-history-scroll{overflow:auto;border:1px solid #dbe5e2;border-radius:12px;background:#fff}

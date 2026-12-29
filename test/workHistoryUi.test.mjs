@@ -4,6 +4,7 @@ import React,{act} from 'react'
 import {createServer} from 'vite'
 import {JSDOM} from 'jsdom'
 import {kuchingDate,addCalendarDays} from '../shared/kuchingTime.js'
+import {historyCategories,historyCategoryLabel} from '../shared/historyCategories.js'
 const dom=new JSDOM('<html><body><div id="page-data-exports"></div><div id="root"></div></body></html>',{url:'https://localhost/'})
 for(const k of ['window','document','Node','NodeFilter','HTMLElement','MutationObserver','Event','MouseEvent','localStorage','sessionStorage'])globalThis[k]=dom.window[k]
 Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configurable:true})
@@ -54,17 +55,18 @@ test('all-language history keeps old records, routes appointments and approves o
    if(url==='/api/special-requests')return reply({items:[{id:5,status:'new',requestedCollectionDate:'2026-09-02',customerName:'Old appointment'}]})
    assert.equal(url,'/api/dispatch/work-close?scope=all');return reply(closures)
   }
-  const root=await render(History,{account:{role:'supervisor'},onManageAppointment:id=>{managed=id}},language)
+  let root=await render(History,{category:'appointment',account:{role:'supervisor'},onManageAppointment:id=>{managed=id}},language)
+  await openRow('Old appointment');assert.equal(managed,5);await stop(root)
+  root=await render(History,{category:'close',account:{role:'supervisor'}},language)
   try{
-   assert.equal(document.querySelectorAll('tbody tr').length,6)
-   assert.match(document.body.textContent,/Old unfinished memo|Finished memo|Needs report/)
-   await openRow('Old appointment');assert.equal(managed,5)
+   assert.equal(document.querySelectorAll('tbody tr').length,3)
+   assert.match(document.body.textContent,/Needs report/);assert.doesNotMatch(document.querySelector('tbody').textContent,/Old unfinished memo|Finished memo|Old appointment/)
    await openRow('Finished Driver');assert.equal(button({zh:'批准结束',en:'Approve ending trip',ms:'Luluskan tamat perjalanan'}[language]),undefined)
    await openRow('Old Driver');assert.match(document.querySelector('.work-history-detail').textContent,/Could not return/)
    await click(button({zh:'批准结束',en:'Approve ending trip',ms:'Luluskan tamat perjalanan'}[language]))
    assert.deepEqual(sent,{url:'/api/dispatch/work-close/7',body:{decision:'approved',version:'v7'}})
    assert.equal(document.querySelector('.work-history-detail'),null)
-   assert.equal(document.querySelectorAll('tbody tr').length,6)
+   assert.equal(document.querySelectorAll('tbody tr').length,3)
    assert.ok(document.body.textContent.includes(w.approved))
   }finally{await stop(root)}
  }
@@ -78,7 +80,7 @@ test('old memo edits retain failed drafts and require confirmation before switch
   if(url==='/api/work-memos')return reply({items:[{id:1,kind:'other',note:'Old memo',due_date:'2026-10-01',revision:3},{id:2,kind:'other',note:'Done memo',due_date:'2026-10-01',completed_at:'2026-10-02 00:00:00'}]})
   return reply({items:[],history:[]})
  }
- const root=await render(History,{account:{role:'office'}})
+ const root=await render(History,{category:'memo',account:{role:'office'}})
  try{
   await openRow('Old memo');assert.equal(button('标记已完成'),undefined)
   await edit(document.querySelector('textarea'),'Updated memo')
@@ -90,5 +92,49 @@ test('old memo edits retain failed drafts and require confirmation before switch
   await act(async()=>document.querySelector('.work-history-detail form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
   assert.equal(document.querySelector('.work-history-detail'),null)
   allowDiscard=true;await openRow('Done memo');assert.equal(document.querySelector('fieldset').disabled,true);assert.equal(button('保存'),undefined)
+ }finally{await stop(root)}
+})
+
+test('History opens a directory with independent category navigation and no mixed requests',async()=>{
+ for(const language of ['zh','en','ms']){
+  const calls=[],selected=[]
+  globalThis.fetch=async url=>{calls.push(url);assert.equal(url,'/api/work-history');return reply({categories:historyCategories.map(c=>c[0])})}
+  const root=await render(History,{onCategory:key=>selected.push(key)},language)
+  try{
+   assert.equal(document.querySelectorAll('.work-history-categories button').length,13)
+   assert.equal(document.querySelector('table'),null)
+   for(const [key] of historyCategories)await click(button(historyCategoryLabel(key,language)+'›'))
+   assert.deepEqual(selected,historyCategories.map(c=>c[0]));assert.deepEqual(calls,['/api/work-history'])
+  }finally{await stop(root)}
+ }
+ globalThis.fetch=async()=>reply({categories:['memo','appointment','close','sales-correction']})
+ const root=await render(History,{})
+ try{assert.equal(document.querySelectorAll('.work-history-categories button').length,4);assert.equal(button('采购单更正›'),undefined);assert.equal(button('请假记录›'),undefined)}finally{await stop(root)}
+})
+
+test('each category only loads its own source and preserves isolated column preferences',async()=>{
+ const requests=[]
+ globalThis.fetch=async url=>{requests.push(url);return reply({items:[{key:'leave-1',type:'leave',date:'2026-01-01',status:'approved',subject:'Employee A',detail:'Family',before:{startDate:'2026-01-02'},after:{endDate:'2026-01-03'}}]})}
+ localStorage.setItem('kcs.work-history-leave-columns.v1',JSON.stringify({order:['date','subject','status','detail','person','reviewedBy','reviewedDate','reviewReason','before','after'],hidden:['detail']}))
+ let root=await render(History,{category:'leave'})
+ try{
+  assert.deepEqual(requests,['/api/work-history/leave']);assert.doesNotMatch(document.querySelector('tbody').textContent,/Family/)
+  assert.match(document.querySelector('tbody').textContent,/02-Jan-26/);assert.equal(document.querySelector('tbody button'),null)
+  assert.match(document.querySelector('.page-data-export').getAttribute('aria-label'),/请假记录/)
+ }finally{await stop(root);localStorage.clear()}
+ globalThis.fetch=async url=>{assert.equal(url,'/api/work-history/sales-correction');return reply({items:[{key:'sale-1',date:'2026-01-01',status:'recorded',subject:'S1',detail:'Sales only',before:{total:'10.00'},after:{total:'20.00'}}]})}
+ root=await render(History,{category:'sales-correction'})
+ try{assert.match(document.querySelector('tbody').textContent,/Sales only/);assert.doesNotMatch(document.querySelector('tbody').textContent,/Employee A/)}finally{await stop(root)}
+})
+
+test('large categories paginate after filtering and sorting and expose the category export',async()=>{
+ const rows=Array.from({length:205},(_,i)=>({key:'sales-'+i,type:'sales-correction',date:'2026-01-01',status:'recorded',subject:'Bill '+i,before:{amount:'10.00'},after:{amount:'20.00'}}))
+ globalThis.fetch=async()=>reply({items:rows})
+ const root=await render(History,{category:'sales-correction'})
+ try{
+  assert.equal(document.querySelectorAll('tbody tr').length,100)
+  await click(button('下一页'));assert.equal(document.querySelectorAll('tbody tr').length,100)
+  await click(button('下一页'));assert.equal(document.querySelectorAll('tbody tr').length,5);assert.equal(button('下一页').disabled,true)
+  assert.match(document.querySelector('.page-data-export').getAttribute('aria-label'),/销售单更正/)
  }finally{await stop(root)}
 })
