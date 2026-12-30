@@ -1,5 +1,13 @@
 # KCS Change Log
 
+## 2026-12-30 — Employee points and 2027 annual bonus
+
+- Implement confirmed v12 catalog (95 projects, 96 outcomes), monthly baseline 100, additive uncapped adjustments, audited events, task deadlines/daily overdue-bill deductions, next-day 08:00–24:00 appeals and evidence, rescheduling and immutable reversals.
+- Add management/employee zh/en/ms pages, protected proofs, notifications, completeness review, >=600/full-year eligibility and RM10,000 highest-score tie sharing. Preserve wages, cash, paid snapshots and employee lifecycle.
+- Add isolated training adapters, scoped HTTP/read-only-preview tests and transaction/date/bonus/UI coverage. Add 12 module tables through repeatable startup initialization on schema 86; no historical score backfill.
+- Document verified source, manual factual inputs, operating steps, permissions, backups and exact-commit staged deployment with recovery. Source publication and AWS deployment are distinct; see [employee-points.md](employee-points.md).
+
+
 ## 2026-07-28 — Three-language interface
 
 - Added stable module translation namespaces for English, Bahasa Melayu and Chinese.

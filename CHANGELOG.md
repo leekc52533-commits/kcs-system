@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-30 — Employee points and 2027 annual bonus
+
+- Implement confirmed v12 catalog (95 projects, 96 outcomes), monthly baseline 100, additive uncapped adjustments, audited events, task deadlines/daily overdue-bill deductions, next-day 08:00–24:00 appeals and evidence, rescheduling and immutable reversals.
+- Add management/employee zh/en/ms pages, protected proofs, notifications, completeness review, >=600/full-year eligibility and RM10,000 highest-score tie sharing. Preserve wages, cash, paid snapshots and employee lifecycle.
+- Add isolated training adapters, scoped HTTP/read-only-preview tests and transaction/date/bonus/UI coverage. Add 12 module tables through repeatable startup initialization on schema 86; no historical score backfill.
+- Document verified source, manual factual inputs, operating steps, permissions, backups and exact-commit staged deployment with recovery. Source publication and AWS deployment are distinct; see [employee-points.md](docs/employee-points.md).
+
+
 ## 2026-12-29 — AWS test installation reported successful
 
 - KC supplied `SANDBOX_VERSION=d7a8bcf2bdbc74a9622795a0eae7cc2326e1f3f5`, `SANDBOX_INSTALL=OK` and `PRODUCTION_HEALTH=OK`, with the test service enabled and synthetic accounts initialized.

@@ -69,3 +69,17 @@ test('cargo ticket reviews remain in memory and need explicit simulated approval
  assert.equal((await m.request('/api/mobile/cargo-control')).tickets[0].status,'approved');assert.equal((await setup().request('/api/mobile/cargo-control')).tickets.length,0)
  await assert.rejects(()=>post(m,'/api/cargo-control/tickets/1',{decision:'approved'}))
 })
+
+test('points training supports personal ledger, supplement, appeal and review entirely in memory',async()=>{
+ const m=setup(),old=globalThis.fetch;globalThis.fetch=()=>{throw Error('Unexpected live network')}
+ try{
+  const data=await m.request('/api/mobile/points');assert.equal(data.entries[0].source_key,'TEST-POINTS-1');assert.equal(data.canManage,false)
+  const path='/api/mobile/points/monthly?month=2027-01';assert.equal((await m.request(path)).items[0].total,90)
+  await post(m,'/api/mobile/points/entries/1/appeal',{reason:'TEST correction',requestKey:'test-appeal'});assert.equal(m.view().pending[0].kind,'points_appeal')
+  m.review(m.view().pending[0].id,'approved');assert.equal((await m.request(path)).items[0].total,100)
+  await post(m,'/api/mobile/points/tasks/1/submit',{note:'TEST submitted',photos:[{name:'TEST.jpg',dataUrl:'data:image/jpeg;base64,TEST'}],requestKey:'test-submit'})
+  assert.ok((await m.request('/api/mobile/points')).tasks[0].submitted_at)
+  for(const p of ['/api/points/events','/api/mobile/points/tasks/2/submit','/api/mobile/points/unknown'])await assert.rejects(()=>post(m,p,{}))
+  const fresh=await setup().request('/api/mobile/points');assert.equal(fresh.entries[0].appeal_id,undefined);assert.equal(fresh.tasks[0].submitted_at,undefined)
+ }finally{globalThis.fetch=old}
+})

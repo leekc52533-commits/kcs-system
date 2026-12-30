@@ -1,3 +1,5 @@
+import {handlePointsRoute} from './employeePointsRoutes.mjs'
+import {startPointsScheduler} from './employeePointsService.mjs'
 import {sandboxMode,sessionCookieName} from './sandboxConfig.mjs'
 import {sandboxStatus,requestSandboxReset,setSandboxLocation,assertSandboxWriteCapacity} from './sandboxService.mjs'
 import {listCrewTickets,lookupCrewTicket,claimCrewTicket} from './crewTicketService.mjs'
@@ -243,6 +245,7 @@ const server = http.createServer(async (request, response) => {
       if(!file.startsWith(path.resolve(uploadsDir)+path.sep)||!fs.existsSync(file))return sendJson(response,404,{error:'Proof not found'})
       response.writeHead(200,{'Content-Type':proof.contentType,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});return fs.createReadStream(file).pipe(response)
     }
+    if(await handlePointsRoute({db,session,url,request,response,readJson,sendJson}))return
     if(url.pathname==='/api/mobile/income-notifications'&&request.method==='GET'){response.setHeader('Cache-Control','private, no-store');return sendJson(response,200,incomeNotifications(db,session))}
     if(url.pathname==='/api/mobile/income-notifications/read'&&request.method==='POST')return sendJson(response,200,readIncomeNotification(db,session,(await readJson(request)).payload.id))
     if(url.pathname==='/api/mobile/earnings'&&request.method==='GET'){response.setHeader('Cache-Control','private, no-store');return sendJson(response,200,earningsReport(db,session,url.searchParams.get('date'),{personal:true}))}
@@ -770,6 +773,7 @@ const server = http.createServer(async (request, response) => {
 
 ensureRecommendations()
 const stopIncomeScheduler=startIncomeScheduler(db)
+const stopPointsScheduler=startPointsScheduler(db)
 server.listen(port, host, () => {
   console.log(`[KCS API] ready on http://${host}:${port}`)
   for(const url of sandboxMode?[]:networkUrls())console.log(`[KCS Mobile] ${url}`)
@@ -777,6 +781,6 @@ server.listen(port, host, () => {
   console.log(`[KCS API] uploads: ${uploadsDir}`)
 })
 
-function shutdown() { stopIncomeScheduler();server.close(() => process.exit(0)) }
+function shutdown() { stopPointsScheduler();stopIncomeScheduler();server.close(() => process.exit(0)) }
 process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)

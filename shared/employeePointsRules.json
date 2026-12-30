@@ -1,0 +1,1058 @@
+[
+  {
+    "code": "A01",
+    "title": {
+      "zh": "上班迟到",
+      "en": "Late for assigned shift",
+      "ms": "Lewat hadir syif"
+    },
+    "points": -2,
+    "unit": "shift",
+    "kind": "deduction"
+  },
+  {
+    "code": "A02",
+    "title": {
+      "zh": "请假未提前72小时通知",
+      "en": "Leave requested less than 72 hours ahead",
+      "ms": "Permohonan cuti kurang 72 jam awal"
+    },
+    "points": -10,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "A03",
+    "title": {
+      "zh": "无故没有上班",
+      "en": "Absent without valid reason",
+      "ms": "Tidak hadir tanpa alasan sah"
+    },
+    "points": -20,
+    "unit": "day",
+    "kind": "deduction"
+  },
+  {
+    "code": "A04",
+    "title": {
+      "zh": "擅自早退或中途离岗",
+      "en": "Leave work without approval",
+      "ms": "Meninggalkan kerja tanpa kelulusan"
+    },
+    "points": -10,
+    "unit": "shift",
+    "kind": "deduction"
+  },
+  {
+    "code": "A05",
+    "title": {
+      "zh": "漏打卡后逾期不补说明",
+      "en": "Missing clock-in explanation overdue",
+      "ms": "Penjelasan rekod kehadiran lewat"
+    },
+    "points": -1,
+    "unit": "shift",
+    "kind": "deduction"
+  },
+  {
+    "code": "B01",
+    "title": {
+      "zh": "出车前没有检查确认路线",
+      "en": "Route not checked before departure",
+      "ms": "Laluan tidak disemak sebelum bertolak"
+    },
+    "points": -1,
+    "unit": "trip",
+    "kind": "deduction"
+  },
+  {
+    "code": "B02",
+    "title": {
+      "zh": "未完成客户没有填写原因",
+      "en": "Missing reason for unfinished customer",
+      "ms": "Tiada alasan pelanggan belum selesai"
+    },
+    "points": -3,
+    "unit": "customer",
+    "kind": "deduction"
+  },
+  {
+    "code": "B03",
+    "title": {
+      "zh": "申请回头收货或修改路线后，最终未返回",
+      "en": "Approved return collection not fulfilled",
+      "ms": "Kutipan kembali tidak dilaksanakan"
+    },
+    "points": -5,
+    "unit": "customer",
+    "kind": "deduction"
+  },
+  {
+    "code": "B04",
+    "title": {
+      "zh": "当天没有提交行程完成或结束申请",
+      "en": "Daily trip completion not submitted",
+      "ms": "Penutupan perjalanan harian tidak dihantar"
+    },
+    "points": -2,
+    "unit": "day",
+    "kind": "deduction"
+  },
+  {
+    "code": "B05",
+    "title": {
+      "zh": "第二天仍不补交昨日资料",
+      "en": "Previous day's information still missing",
+      "ms": "Maklumat hari sebelumnya masih tiada"
+    },
+    "points": -5,
+    "unit": "day",
+    "kind": "deduction"
+  },
+  {
+    "code": "B06",
+    "title": {
+      "zh": "已指派工作备忘事项逾期不处理",
+      "en": "Assigned work memo overdue",
+      "ms": "Tugasan memo kerja lewat"
+    },
+    "points": -5,
+    "unit": "task",
+    "kind": "deduction"
+  },
+  {
+    "code": "C01",
+    "title": {
+      "zh": "没有回复负责的客户信息",
+      "en": "Responsible customer's message unanswered",
+      "ms": "Mesej pelanggan tidak dibalas"
+    },
+    "points": -2,
+    "unit": "message",
+    "kind": "deduction"
+  },
+  {
+    "code": "C02",
+    "title": {
+      "zh": "答应客户过去却没有履行",
+      "en": "Customer service promise not fulfilled",
+      "ms": "Janji perkhidmatan pelanggan tidak ditunaikan"
+    },
+    "points": -10,
+    "unit": "task",
+    "kind": "deduction"
+  },
+  {
+    "code": "C03",
+    "title": {
+      "zh": "延误约定时段却没有通知",
+      "en": "No notice of delayed appointment",
+      "ms": "Tiada makluman kelewatan janji temu"
+    },
+    "points": -3,
+    "unit": "day",
+    "kind": "deduction"
+  },
+  {
+    "code": "C04",
+    "title": {
+      "zh": "客户投诉处理任务逾期",
+      "en": "Complaint follow-up overdue",
+      "ms": "Susulan aduan lewat"
+    },
+    "points": -5,
+    "unit": "task",
+    "kind": "deduction"
+  },
+  {
+    "code": "C05",
+    "title": {
+      "zh": "收货后现场未整理或桶未放回",
+      "en": "Collection site or bin not restored",
+      "ms": "Tempat kutipan atau tong tidak dikemas"
+    },
+    "points": -5,
+    "unit": "stop",
+    "kind": "deduction"
+  },
+  {
+    "code": "C06",
+    "title": {
+      "zh": "对客户辱骂或发生不当争执",
+      "en": "Abusive conduct toward customer",
+      "ms": "Kelakuan kasar terhadap pelanggan"
+    },
+    "points": -15,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "D01",
+    "title": {
+      "zh": "已收货却迟开或漏交收货单",
+      "en": "Collection bill issued or submitted late",
+      "ms": "Bil kutipan dikeluarkan atau dihantar lewat"
+    },
+    "points": -3,
+    "unit": "document",
+    "kind": "deduction"
+  },
+  {
+    "code": "D02",
+    "title": {
+      "zh": "打油单未及时上传",
+      "en": "Fuel receipt uploaded late",
+      "ms": "Resit minyak dimuat naik lewat"
+    },
+    "points": -2,
+    "unit": "document",
+    "kind": "deduction"
+  },
+  {
+    "code": "D03",
+    "title": {
+      "zh": "消费单未及时上传",
+      "en": "Expense receipt uploaded late",
+      "ms": "Resit belanja dimuat naik lewat"
+    },
+    "points": -2,
+    "unit": "document",
+    "kind": "deduction"
+  },
+  {
+    "code": "D04",
+    "title": {
+      "zh": "出货后未及时上传对应磅单",
+      "en": "Factory weighbridge ticket uploaded late",
+      "ms": "Tiket timbang kilang dimuat naik lewat"
+    },
+    "points": -3,
+    "unit": "document",
+    "kind": "deduction"
+  },
+  {
+    "code": "D05",
+    "title": {
+      "zh": "单据填写错误后未按期修正",
+      "en": "Bill correction overdue",
+      "ms": "Pembetulan bil lewat"
+    },
+    "points": -3,
+    "unit": "document",
+    "kind": "deduction"
+  },
+  {
+    "code": "D06",
+    "title": {
+      "zh": "缺少规定的客户签收或交付证明",
+      "en": "Required receipt or delivery proof missing",
+      "ms": "Bukti penerimaan atau penyerahan tiada"
+    },
+    "points": -2,
+    "unit": "document",
+    "kind": "deduction"
+  },
+  {
+    "code": "E02",
+    "title": {
+      "zh": "登记了不属于自己的批次",
+      "en": "Registering another person's cargo",
+      "ms": "Mendaftar muatan bukan milik sendiri"
+    },
+    "points": -30,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "E03",
+    "title": {
+      "zh": "批次车辆或人员名单有误而未纠正",
+      "en": "Incorrect batch vehicle or staff not corrected",
+      "ms": "Kenderaan atau pekerja muatan salah tidak dibetulkan"
+    },
+    "points": -3,
+    "unit": "batch",
+    "kind": "deduction"
+  },
+  {
+    "code": "E04",
+    "title": {
+      "zh": "收货单未归入正确批次",
+      "en": "Collection bill linked to wrong batch",
+      "ms": "Bil kutipan dipaut ke muatan salah"
+    },
+    "points": -2,
+    "unit": "document",
+    "kind": "deduction"
+  },
+  {
+    "code": "E05",
+    "title": {
+      "zh": "部分卸货误报全部卸完",
+      "en": "Partial unloading reported as complete",
+      "ms": "Pemunggahan separa dilaporkan penuh"
+    },
+    "points": -15,
+    "unit": "batch",
+    "kind": "deduction"
+  },
+  {
+    "code": "F01",
+    "title": {
+      "zh": "收货后在公司厂内留放超过24小时",
+      "en": "Goods held in company yard over 24 hours",
+      "ms": "Barang disimpan di stor syarikat melebihi 24 jam"
+    },
+    "points": -15,
+    "unit": "batch",
+    "kind": "deduction"
+  },
+  {
+    "code": "F02",
+    "title": {
+      "zh": "未按确认安排送往指定工厂",
+      "en": "Delivery to assigned factory not followed",
+      "ms": "Arahan penghantaran kilang tidak dipatuhi"
+    },
+    "points": -10,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "F03",
+    "title": {
+      "zh": "交厂或卸货完成后不更新状态",
+      "en": "Delivery or unloading status not updated",
+      "ms": "Status penghantaran atau pemunggahan tidak dikemas kini"
+    },
+    "points": -2,
+    "unit": "day",
+    "kind": "deduction"
+  },
+  {
+    "code": "F04",
+    "title": {
+      "zh": "货物重量差异没有报告",
+      "en": "Weight discrepancy not reported",
+      "ms": "Perbezaan berat tidak dilaporkan"
+    },
+    "points": -5,
+    "unit": "batch",
+    "kind": "deduction"
+  },
+  {
+    "code": "F06",
+    "title": {
+      "zh": "客户回收桶借出归还没有登记",
+      "en": "Customer bin loan or return not recorded",
+      "ms": "Pinjaman atau pemulangan tong tidak direkod"
+    },
+    "points": -2,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "G01",
+    "title": {
+      "zh": "未按时提交出车前检查",
+      "en": "Pre-departure vehicle check missing",
+      "ms": "Pemeriksaan sebelum bertolak tiada"
+    },
+    "points": -2,
+    "unit": "shift",
+    "kind": "deduction"
+  },
+  {
+    "code": "G02",
+    "title": {
+      "zh": "收车检查或车况交接未完成",
+      "en": "End-of-shift vehicle check missing",
+      "ms": "Pemeriksaan akhir syif tiada"
+    },
+    "points": -1,
+    "unit": "shift",
+    "kind": "deduction"
+  },
+  {
+    "code": "G03",
+    "title": {
+      "zh": "机油保养到期未按安排办理",
+      "en": "Scheduled oil service overdue",
+      "ms": "Servis minyak berjadual lewat"
+    },
+    "points": -10,
+    "unit": "task",
+    "kind": "deduction"
+  },
+  {
+    "code": "G04",
+    "title": {
+      "zh": "其他定期保养任务逾期",
+      "en": "Other scheduled maintenance overdue",
+      "ms": "Penyelenggaraan berjadual lain lewat"
+    },
+    "points": -5,
+    "unit": "task",
+    "kind": "deduction"
+  },
+  {
+    "code": "G05",
+    "title": {
+      "zh": "发现车辆故障却没有报告",
+      "en": "Known vehicle fault not reported",
+      "ms": "Kerosakan kenderaan tidak dilaporkan"
+    },
+    "points": -15,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "G06",
+    "title": {
+      "zh": "明知车辆停用仍继续使用",
+      "en": "Using a vehicle known to be suspended",
+      "ms": "Menggunakan kenderaan yang dilarang"
+    },
+    "points": -20,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "H01",
+    "title": {
+      "zh": "每周清洗及车内清理未交照片",
+      "en": "Weekly cleaning photo missing",
+      "ms": "Foto pembersihan mingguan tiada"
+    },
+    "points": -5,
+    "unit": "week",
+    "kind": "deduction"
+  },
+  {
+    "code": "H02",
+    "title": {
+      "zh": "没有设定当周车辆清洁时间",
+      "en": "Weekly cleaning date not arranged",
+      "ms": "Tarikh pembersihan mingguan tidak ditetapkan"
+    },
+    "points": -2,
+    "unit": "week",
+    "kind": "deduction"
+  },
+  {
+    "code": "H03",
+    "title": {
+      "zh": "交班未交接工具、钥匙或资料",
+      "en": "Tools, keys or documents not handed over",
+      "ms": "Alat, kunci atau dokumen tidak diserahkan"
+    },
+    "points": -3,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "H04",
+    "title": {
+      "zh": "当班车厢垃圾未按任务清理",
+      "en": "Assigned vehicle waste cleanup incomplete",
+      "ms": "Pembersihan sampah kenderaan tidak selesai"
+    },
+    "points": -2,
+    "unit": "shift",
+    "kind": "deduction"
+  },
+  {
+    "code": "H05",
+    "title": {
+      "zh": "出车设备未充电或耗材未准备",
+      "en": "Departure equipment not ready",
+      "ms": "Peralatan bertolak tidak sedia"
+    },
+    "points": -3,
+    "unit": "shift",
+    "kind": "deduction"
+  },
+  {
+    "code": "H06",
+    "title": {
+      "zh": "未按要求停放、锁车和保管钥匙",
+      "en": "Vehicle parking, locking or keys mishandled",
+      "ms": "Parkir, kunci atau penjagaan kunci tidak betul"
+    },
+    "points": -10,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "I01",
+    "title": {
+      "zh": "打印机使用不当",
+      "en": "Printer misuse",
+      "ms": "Pencetak disalah guna"
+    },
+    "points": -5,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "I02",
+    "title": {
+      "zh": "公司手机使用或保管不当",
+      "en": "Company phone mishandled",
+      "ms": "Telefon syarikat tidak dijaga"
+    },
+    "points": -5,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "I03",
+    "title": {
+      "zh": "电子秤使用或保管不当",
+      "en": "Electronic scale mishandled",
+      "ms": "Penimbang elektronik tidak dijaga"
+    },
+    "points": -10,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "I05",
+    "title": {
+      "zh": "设备遗失或新损坏未报告",
+      "en": "Lost or damaged equipment not reported",
+      "ms": "Kehilangan atau kerosakan alat tidak dilaporkan"
+    },
+    "points": -10,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "I06",
+    "title": {
+      "zh": "未经批准外借或转交公司资产",
+      "en": "Unauthorized equipment loan or transfer",
+      "ms": "Pinjaman atau pemindahan aset tanpa kebenaran"
+    },
+    "points": -10,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "J01",
+    "title": {
+      "zh": "有确证的超速行为",
+      "en": "Verified speeding",
+      "ms": "Memandu laju yang disahkan"
+    },
+    "points": -10,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "J02",
+    "title": {
+      "zh": "有确证的闯红灯、逆行等违规",
+      "en": "Verified traffic signal or direction offence",
+      "ms": "Kesalahan lampu isyarat atau arah disahkan"
+    },
+    "points": -20,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "J03",
+    "title": {
+      "zh": "行驶中手持手机或操作系统",
+      "en": "Handheld phone use while driving",
+      "ms": "Menggunakan telefon tangan semasa memandu"
+    },
+    "points": -15,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "J04",
+    "title": {
+      "zh": "未按要求使用安全带",
+      "en": "Seat belt not worn as required",
+      "ms": "Tali pinggang keledar tidak dipakai"
+    },
+    "points": -10,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "J05",
+    "title": {
+      "zh": "无有效资格仍驾驶",
+      "en": "Driving without valid qualification",
+      "ms": "Memandu tanpa kelayakan sah"
+    },
+    "points": -30,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "J06",
+    "title": {
+      "zh": "酒精或药物影响下驾驶",
+      "en": "Driving under alcohol or drug influence",
+      "ms": "Memandu di bawah pengaruh alkohol atau dadah"
+    },
+    "points": 0,
+    "unit": "occurrence",
+    "kind": "disciplinary"
+  },
+  {
+    "code": "J08",
+    "title": {
+      "zh": "有确证的超载",
+      "en": "Verified overloading",
+      "ms": "Muatan berlebihan yang disahkan"
+    },
+    "points": -20,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "J09",
+    "title": {
+      "zh": "未固定货物或关闭车门便开车",
+      "en": "Driving with unsecured load or open doors",
+      "ms": "Memandu dengan muatan tidak diikat atau pintu terbuka"
+    },
+    "points": -15,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "J14",
+    "title": {
+      "zh": "在规定禁火区域吸烟或违规用火",
+      "en": "Smoking or fire in prohibited area",
+      "ms": "Merokok atau api di kawasan larangan"
+    },
+    "points": -20,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "K01",
+    "title": {
+      "zh": "收到警察罚单却没有报告",
+      "en": "Traffic fine not reported on receipt day",
+      "ms": "Saman tidak dilaporkan pada hari diterima"
+    },
+    "points": -30,
+    "unit": "document",
+    "kind": "deduction"
+  },
+  {
+    "code": "K02",
+    "title": {
+      "zh": "碰撞、刮擦或客户财物受损未报告",
+      "en": "Collision or property damage not reported",
+      "ms": "Kemalangan atau kerosakan harta tidak dilaporkan"
+    },
+    "points": -20,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "K03",
+    "title": {
+      "zh": "危险险情或货物掉落未报告",
+      "en": "Dangerous incident or fallen load not reported",
+      "ms": "Insiden bahaya atau muatan jatuh tidak dilaporkan"
+    },
+    "points": -15,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "K04",
+    "title": {
+      "zh": "罚单后续处理任务逾期",
+      "en": "Fine follow-up task overdue",
+      "ms": "Tugasan susulan saman lewat"
+    },
+    "points": -3,
+    "unit": "task",
+    "kind": "deduction"
+  },
+  {
+    "code": "L01",
+    "title": {
+      "zh": "代收款或备用金结算逾期",
+      "en": "Collected funds or float settlement overdue",
+      "ms": "Penyelesaian kutipan wang atau wang apungan lewat"
+    },
+    "points": -5,
+    "unit": "day",
+    "kind": "deduction"
+  },
+  {
+    "code": "L02",
+    "title": {
+      "zh": "确认重复报销或伪造费用凭证",
+      "en": "Verified duplicate or forged expense claim",
+      "ms": "Tuntutan belanja berganda atau palsu disahkan"
+    },
+    "points": 0,
+    "unit": "occurrence",
+    "kind": "disciplinary"
+  },
+  {
+    "code": "L03",
+    "title": {
+      "zh": "确认伪造到访、收货或证明照片",
+      "en": "Verified false visit, collection or photo evidence",
+      "ms": "Bukti lawatan, kutipan atau foto palsu disahkan"
+    },
+    "points": -30,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "L04",
+    "title": {
+      "zh": "未经授权修改或删除业务记录",
+      "en": "Unauthorized business record change or deletion",
+      "ms": "Rekod perniagaan diubah atau dipadam tanpa kebenaran"
+    },
+    "points": -20,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "L05",
+    "title": {
+      "zh": "借用他人账号或代打卡",
+      "en": "Using another account or clocking in for others",
+      "ms": "Menggunakan akaun lain atau merekod kehadiran orang lain"
+    },
+    "points": -20,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "L06",
+    "title": {
+      "zh": "私自使用公司车辆或运送私人货物",
+      "en": "Unauthorized private vehicle use or cargo",
+      "ms": "Penggunaan kenderaan atau muatan peribadi tanpa kebenaran"
+    },
+    "points": -15,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "L07",
+    "title": {
+      "zh": "私卖公司货物或私收回扣",
+      "en": "Unauthorized sale of company goods or kickbacks",
+      "ms": "Menjual barang syarikat atau menerima komisen secara salah"
+    },
+    "points": 0,
+    "unit": "occurrence",
+    "kind": "disciplinary"
+  },
+  {
+    "code": "L08",
+    "title": {
+      "zh": "泄露客户资料、价格或账号凭据",
+      "en": "Disclosure of customer data, prices or credentials",
+      "ms": "Pendedahan data pelanggan, harga atau akses akaun"
+    },
+    "points": -20,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "M01",
+    "title": {
+      "zh": "商家物品未归还／被发现后才归还",
+      "en": "Merchant property not returned or returned only after discovery",
+      "ms": "Barang peniaga tidak dipulangkan atau hanya selepas diketahui"
+    },
+    "points": -30,
+    "unit": "occurrence",
+    "kind": "deduction"
+  },
+  {
+    "code": "M02",
+    "title": {
+      "zh": "主动归还商家物品（每位参与员工）",
+      "en": "Voluntary merchant property return (each participant)",
+      "ms": "Pemulangan barang peniaga secara sukarela (setiap peserta)"
+    },
+    "points": 15,
+    "unit": "occurrence",
+    "kind": "bonus"
+  },
+  {
+    "code": "P01",
+    "title": {
+      "zh": "整月按时到岗",
+      "en": "On time throughout the month",
+      "ms": "Tepat waktu sepanjang bulan"
+    },
+    "points": 3,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P02",
+    "title": {
+      "zh": "整月客户站点交代完整",
+      "en": "All monthly customer stops accounted for",
+      "ms": "Semua hentian pelanggan bulanan dijelaskan"
+    },
+    "points": 4,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P03",
+    "title": {
+      "zh": "整月规定单据按时交齐",
+      "en": "All required monthly bills submitted on time",
+      "ms": "Semua bil bulanan dihantar tepat waktu"
+    },
+    "points": 4,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P04",
+    "title": {
+      "zh": "货物批次登记准确（不设登记时限）",
+      "en": "Accurate cargo registration",
+      "ms": "Pendaftaran muatan tepat"
+    },
+    "points": 4,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P05",
+    "title": {
+      "zh": "整月按时提交行程结束",
+      "en": "All monthly trip closures submitted on time",
+      "ms": "Semua penutupan perjalanan bulanan tepat waktu"
+    },
+    "points": 3,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P06",
+    "title": {
+      "zh": "完成指定培训并通过测试",
+      "en": "Assigned training passed",
+      "ms": "Lulus latihan ditugaskan"
+    },
+    "points": 2,
+    "unit": "task",
+    "kind": "bonus"
+  },
+  {
+    "code": "P07",
+    "title": {
+      "zh": "客户承诺按时履行",
+      "en": "Customer commitments fulfilled on time",
+      "ms": "Janji pelanggan ditunaikan tepat waktu"
+    },
+    "points": 3,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P08",
+    "title": {
+      "zh": "客户信息及时回复",
+      "en": "Customer messages replied on time",
+      "ms": "Mesej pelanggan dibalas tepat waktu"
+    },
+    "points": 2,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P09",
+    "title": {
+      "zh": "按安排完成回头收货",
+      "en": "Assigned return collection completed",
+      "ms": "Kutipan kembali ditugaskan selesai"
+    },
+    "points": 1,
+    "unit": "task",
+    "kind": "bonus"
+  },
+  {
+    "code": "P10",
+    "title": {
+      "zh": "按时完成客户维修或到访",
+      "en": "Assigned customer service visit completed on time",
+      "ms": "Lawatan pelanggan selesai tepat waktu"
+    },
+    "points": 1,
+    "unit": "task",
+    "kind": "bonus"
+  },
+  {
+    "code": "P11",
+    "title": {
+      "zh": "收到可核实的客户表扬",
+      "en": "Verified customer praise",
+      "ms": "Pujian pelanggan yang disahkan"
+    },
+    "points": 2,
+    "unit": "occurrence",
+    "kind": "bonus"
+  },
+  {
+    "code": "P12",
+    "title": {
+      "zh": "带来有效新客户并完成首笔业务",
+      "en": "New customer with completed first transaction",
+      "ms": "Pelanggan baharu dengan urus niaga pertama selesai"
+    },
+    "points": 3,
+    "unit": "customer",
+    "kind": "bonus"
+  },
+  {
+    "code": "P13",
+    "title": {
+      "zh": "整月每周清洁证明按时齐全",
+      "en": "All weekly cleaning proofs on time this month",
+      "ms": "Semua bukti pembersihan mingguan bulan ini tepat waktu"
+    },
+    "points": 3,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P14",
+    "title": {
+      "zh": "按期完成已安排的车辆保养",
+      "en": "Scheduled vehicle servicing completed on time",
+      "ms": "Servis kenderaan berjadual selesai tepat waktu"
+    },
+    "points": 2,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P15",
+    "title": {
+      "zh": "整月车辆检查记录完整",
+      "en": "Complete monthly vehicle inspection records",
+      "ms": "Rekod pemeriksaan kenderaan bulanan lengkap"
+    },
+    "points": 3,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P16",
+    "title": {
+      "zh": "主动报告有效安全隐患",
+      "en": "Valid safety hazard reported proactively",
+      "ms": "Bahaya keselamatan sah dilaporkan secara proaktif"
+    },
+    "points": 3,
+    "unit": "task",
+    "kind": "bonus"
+  },
+  {
+    "code": "P17",
+    "title": {
+      "zh": "及时发现并报告新增设备故障",
+      "en": "New equipment fault found and reported promptly",
+      "ms": "Kerosakan alat baharu ditemukan dan dilaporkan segera"
+    },
+    "points": 2,
+    "unit": "task",
+    "kind": "bonus"
+  },
+  {
+    "code": "P18",
+    "title": {
+      "zh": "按期完成指派的安全整改",
+      "en": "Assigned safety correction completed on time",
+      "ms": "Pembetulan keselamatan selesai tepat waktu"
+    },
+    "points": 1,
+    "unit": "task",
+    "kind": "bonus"
+  },
+  {
+    "code": "P19",
+    "title": {
+      "zh": "完成安排的跨车支援",
+      "en": "Assigned cross-vehicle support completed",
+      "ms": "Bantuan antara kenderaan selesai"
+    },
+    "points": 1,
+    "unit": "task",
+    "kind": "bonus"
+  },
+  {
+    "code": "P20",
+    "title": {
+      "zh": "完成指定新员工带教",
+      "en": "Assigned new employee mentoring completed",
+      "ms": "Bimbingan pekerja baharu selesai"
+    },
+    "points": 3,
+    "unit": "person",
+    "kind": "bonus"
+  },
+  {
+    "code": "P21",
+    "title": {
+      "zh": "改善建议实施后取得可核对效果",
+      "en": "Implemented improvement with verified results",
+      "ms": "Penambahbaikan dilaksana dengan hasil disahkan"
+    },
+    "points": 3,
+    "unit": "task",
+    "kind": "bonus"
+  },
+  {
+    "code": "P22",
+    "title": {
+      "zh": "可比条件下减少无效绕路",
+      "en": "Reduced detours under comparable conditions",
+      "ms": "Mengurangkan lencongan dalam keadaan setanding"
+    },
+    "points": 2,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P23",
+    "title": {
+      "zh": "可比条件下减少不必要怠速",
+      "en": "Reduced avoidable idling under comparable conditions",
+      "ms": "Mengurangkan melahu dalam keadaan setanding"
+    },
+    "points": 2,
+    "unit": "month",
+    "kind": "bonus"
+  },
+  {
+    "code": "P24",
+    "title": {
+      "zh": "发现并阻止可核实的重复付款或损失",
+      "en": "Verified duplicate payment or loss prevented",
+      "ms": "Bayaran berganda atau kerugian disahkan dicegah"
+    },
+    "points": 3,
+    "unit": "occurrence",
+    "kind": "bonus"
+  }
+]

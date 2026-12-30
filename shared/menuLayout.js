@@ -1,5 +1,5 @@
 export const billMenuIds=['purchase-bills','sales','expense-records','bill-voids','unloading-records']
-export const topMenuIds=['dashboard','work-history','earnings','notices','operations','acting-collector','documents','cash-float','customers','buyers','company-settings','location-zone','vehicles','materials','sale-prices','staff','attendance','leave-records']
+export const topMenuIds=['dashboard','work-history','employee-points','earnings','notices','operations','acting-collector','documents','cash-float','customers','buyers','company-settings','location-zone','vehicles','materials','sale-prices','staff','attendance','leave-records']
 export const pageMenuIds=[...topMenuIds.filter(id=>id!=='documents'),...billMenuIds]
 export const defaultMenuLayout=()=>({top:[...topMenuIds],documents:[...billMenuIds]})
 export const menuGroups=layout=>[{id:'documents',name:layout.documentName||'',items:layout.documents},...(layout.folders||[])]

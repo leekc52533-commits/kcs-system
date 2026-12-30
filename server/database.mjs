@@ -1,3 +1,4 @@
+import {ensureEmployeePointsSchema} from './employeePointsSchema.mjs'
 import {sandboxMode,assertSandboxDatabase} from './sandboxConfig.mjs'
 import {ensureExpensePhotoSchema} from './expensePhotoSchema.mjs'
 import {ensureCargoControl} from './cargoControl.mjs'
@@ -405,6 +406,7 @@ applyV83Migration(db)
 applyV84Migration(db)
 applyV85Migration(db)
 applyV86Migration(db)
+ensureEmployeePointsSchema(db)
 const officialVehicles = [
   ['Lorry 1','QAV3468','available',0,null],
   ['Lorry 2','QAA4293N','active',1,null],

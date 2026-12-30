@@ -1,10 +1,19 @@
 # KCS project register
 
-Updated: 29-Dec-26 (Asia/Kuching).
+Updated: 30-Dec-26 (Asia/Kuching).
 
 This register links verified project requirements and implementation notes. The repository's `AGENTS.md` remains the record of previously confirmed product requirements. No separate uploaded KCS master file was found during the history-category review.
 
-## Current confirmed change — independent employee test system
+## Current confirmed change — employee points and annual bonus
+
+KC authorized development against confirmation v12 on 30-Dec-26. The verified prior workspace copy was used after the new attachment transfer failed. Latest choices: next-day 08:00–24:00 appeals/corrections; formal 2027 counting; monthly 100 plus all adjustments; no caps; daily outstanding-bill −3; full year by 31-Dec-27; complete annual data and >=600; eligible highest ties share RM10,000.
+
+- Added 95 adopted projects / 96 outcomes, desktop management, employee ledger/tasks/appeals, notification badges, audited reversals, deadline worker, monthly completeness and annual awards. Disciplinary outcomes remain separate from numeric deductions/account lifecycle.
+- External facts require verified registration; deadlines and calculations run automatically after registration. No WhatsApp scraping, automatic payroll payment or speculative historical penalty migration.
+- Existing dispatch, expense/cargo workflows, wages and paid snapshots remain independent. Employee preview stays read-only; mobile simulation stays in memory.
+- Additive 12-table module on schema 86; source and operating/admin/deployment/recovery detail: [employee-points.md](employee-points.md). Exact-commit deployment script stages the build and backs up database/uploads/frontend before activation. **AWS deployment has not been observed for this release.**
+
+## Previous confirmed change — independent employee test system
 
 KC confirmed a separate test system for driver and attendant accounts, then selected the existing domain on HTTPS port 8443 and requested AWS installation guidance. No DNS change or second server is required for this selected layout.
 
